@@ -1,0 +1,42 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Kotlin
+.kotlin/
+
+# Signing material - never commit
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# Secrets / environment
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs / exports
+*.log
+*.pcap
+*.csv
+*.json
+!app/src/**/*.json
+
+# Generated exports kept outside the repo anyway
+exports/

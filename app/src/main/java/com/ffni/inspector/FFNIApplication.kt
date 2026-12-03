@@ -1,0 +1,31 @@
+package com.ffni.inspector
+
+import android.app.Application
+import com.ffni.inspector.capture.CaptureController
+import com.ffni.inspector.capture.GamePackages
+import com.ffni.inspector.data.AppDatabase
+import com.ffni.inspector.data.SettingsStore
+import com.ffni.inspector.export.ExportManager
+import com.ffni.inspector.terminal.TerminalEngine
+
+class AppContainer(context: Application) {
+    private val appContext = context.applicationContext
+
+    val database: AppDatabase = AppDatabase.build(appContext)
+    val settings: SettingsStore = SettingsStore(appContext)
+    val gamePackages: GamePackages = GamePackages(appContext)
+    val captureController: CaptureController =
+        CaptureController(appContext, database, settings, gamePackages)
+    val exportManager: ExportManager = ExportManager(appContext, database)
+    val terminal: TerminalEngine = TerminalEngine(database, captureController, exportManager)
+}
+
+class FFNIApplication : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}

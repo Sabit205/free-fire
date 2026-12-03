@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Free Fire Network Inspector</string>
+    <string name="capture_channel_name">Network capture</string>
+    <string name="capture_channel_description">Keeps the diagnostic VPN capture running</string>
+    <string name="capture_notification_title">Free Fire Network Inspector</string>
+    <string name="capture_notification_text">Capturing game network metadata</string>
+    <string name="capture_notification_stop">Stop</string>
+</resources>
