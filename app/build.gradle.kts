@@ -57,6 +57,16 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    // Use a human-readable installable file name instead of Gradle's default
+    // "app-debug.apk". The artifact is still the debug-signed build.
+    val productVersion = defaultConfig.versionName
+    applicationVariants.all {
+        outputs.all {
+            (this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl)
+                ?.outputFileName = "FreeFireNetworkInspector-v$productVersion.apk"
+        }
+    }
 }
 
 dependencies {

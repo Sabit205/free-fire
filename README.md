@@ -137,15 +137,16 @@ You do **not** need Android Studio, a local Android SDK, an emulator, Docker or 
 3. It installs JDK 17, the Android SDK platform 34 and build-tools 34.0.0, restores the Gradle
    cache, runs `:app:testDebugUnitTest`, builds `:app:assembleDebug`, verifies the APK exists,
    and uploads:
-   - `free-fire-network-inspector-debug-apk` (the installable APK),
+   - `FreeFireNetworkInspector` (the installable APK artifact),
    - test reports,
    - build logs on failure.
-4. Open the workflow run → **Artifacts** → download the APK artifact (a `.zip`), extract the
-   APK, and install it on the phone.
+4. Open the workflow run → **Artifacts** → download the APK artifact (a `.zip`), extract it, and
+   install it on the phone. The APK file is named `FreeFireNetworkInspector-v1.1.0.apk`.
 
 ### Install on an Android phone
 
-1. Download the artifact zip from the GitHub Actions run and extract `app-debug.apk`.
+1. Download the artifact zip from the GitHub Actions run and extract
+   `FreeFireNetworkInspector-v1.1.0.apk`.
 2. Copy it to the phone (USB, cloud drive, or download the artifact directly on the phone).
 3. Open the APK in Files/Downloads. Android asks to allow installs from that app the first
    time — allow it for the file manager/browser only.

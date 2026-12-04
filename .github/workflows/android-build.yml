@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build-debug-apk:
-    name: Unit tests and debug APK
+    name: Unit tests and APK build
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -53,7 +53,7 @@ jobs:
           set -o pipefail
           ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon 2>&1 | tee unit-tests.log
 
-      - name: Build debug APK
+      - name: Build APK
         run: |
           set -o pipefail
           ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
@@ -63,10 +63,10 @@ jobs:
           ls -l app/build/outputs/apk/debug/
           test -n "$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
 
-      - name: Upload debug APK
+      - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: free-fire-network-inspector-debug-apk
+          name: FreeFireNetworkInspector
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30

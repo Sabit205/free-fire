@@ -66,8 +66,9 @@ are covered by compilation only. That is why the on-device checklist below matte
 | Commit | `80fd539bdd0b63b03f774b20d2732bb67afce87e` |
 | Workflow run | [`47293040171`](https://github.com/Sabit205/free-fire/actions/runs/47293040171) |
 | Result | **success** (unit tests, debug APK build, APK check, artifact upload) |
-| Artifact | `free-fire-network-inspector-debug-apk` |
+| Artifact | `free-fire-network-inspector-debug-apk` (this run predates the `FreeFireNetworkInspector` rename) |
 | APK package / version | `com.ffni.inspector` / `1.1.0` (code 2) |
+| APK file name after the rename | `FreeFireNetworkInspector-v1.1.0.apk` |
 | APK SHA-256 from the CI artifact | `2790B83414836B8B46514F06FBD2A62B428D250348C75C66FA651E2145B6F4D1` |
 
 The artifact from that exact run was downloaded and inspected with `aapt2`; the package name,
@@ -121,6 +122,7 @@ local debug hash because the runner signs with its own debug key.
 
 Workflow: `.github/workflows/android-build.yml`.
 
-It must show a green run and upload `free-fire-network-inspector-debug-apk` before the APK can
-be described as available. If the run fails, inspect the `build-logs` artifact and fix the
+It must show a green run and upload `FreeFireNetworkInspector` before the APK can
+be described as available. The contained APK is `FreeFireNetworkInspector-v<version>.apk`.
+If the run fails, inspect the `build-logs` artifact and fix the
 first reported error rather than guessing.
