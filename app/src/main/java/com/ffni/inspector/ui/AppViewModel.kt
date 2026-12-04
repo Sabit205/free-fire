@@ -36,6 +36,11 @@ data class TimelineWindow(
     val protocols: List<ProtocolAgg> = emptyList()
 )
 
+data class DecoderTarget(
+    val label: String,
+    val hex: String
+)
+
 class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     private val database = container.database
@@ -59,6 +64,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     val recordPacketEvents: StateFlow<Boolean> = settings.recordPacketEvents
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    val storePacketBytes: StateFlow<Boolean> = settings.storePacketBytes
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    val overlayVisible: StateFlow<Boolean> = container.liveOverlay.visible
+
+    private val _decoderTarget = MutableStateFlow<DecoderTarget?>(null)
+    val decoderTarget: StateFlow<DecoderTarget?> = _decoderTarget.asStateFlow()
 
     private val _selectedSessionId = MutableStateFlow<Long?>(null)
     val selectedSessionId: StateFlow<Long?> = _selectedSessionId.asStateFlow()
@@ -272,6 +285,36 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setRecordPacketEvents(value: Boolean) {
         viewModelScope.launch { settings.setRecordPacketEvents(value) }
+    }
+
+    fun setStorePacketBytes(value: Boolean) {
+        viewModelScope.launch { settings.setStorePacketBytes(value) }
+    }
+
+    // --- live popup ---
+
+    fun showOverlay() {
+        if (!container.liveOverlay.show()) {
+            _message.value = "Allow 'Display over other apps' to use the live popup"
+        }
+    }
+
+    fun hideOverlay() {
+        container.liveOverlay.hide()
+    }
+
+    fun onOverlayPermissionDenied() {
+        _message.value = "Overlay permission was not granted"
+    }
+
+    // --- packet decoder ---
+
+    fun openDecoder(label: String, hex: String?) {
+        _decoderTarget.value = DecoderTarget(label, hex.orEmpty())
+    }
+
+    fun clearDecoder() {
+        _decoderTarget.value = null
     }
 
     fun export(format: ExportFormat, shareAfter: Boolean = false) {

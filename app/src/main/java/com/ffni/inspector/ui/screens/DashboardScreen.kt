@@ -54,6 +54,7 @@ import kotlinx.coroutines.delay
 fun DashboardScreen(
     viewModel: AppViewModel,
     onRequestVpnConsent: (android.content.Intent) -> Unit,
+    onToggleOverlay: () -> Unit,
     onOpenTimeline: () -> Unit
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
@@ -63,6 +64,7 @@ fun DashboardScreen(
     val selectedPackages by viewModel.selectedPackages.collectAsStateWithLifecycle()
     val limitReached by viewModel.limitReached.collectAsStateWithLifecycle()
     val dropped by viewModel.droppedEvents.collectAsStateWithLifecycle()
+    val overlayVisible by viewModel.overlayVisible.collectAsStateWithLifecycle()
 
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(status.state, status.startedAt) {
@@ -213,6 +215,44 @@ fun DashboardScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+        }
+
+        item {
+            SectionCard(title = "LIVE POPUP MONITOR", accent = FFNITertiary) {
+                Text(
+                    text = "A floating panel stays on top of Free Fire and refreshes every second " +
+                        "with PPS, upload/download, protocol counts and active flows. Drag the " +
+                        "title bar to move it; drag the ◢ corner to resize it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FFNIMuted
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                if (overlayVisible) {
+                    OutlinedButton(
+                        onClick = onToggleOverlay,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("CLOSE FLOATING MONITOR")
+                    }
+                } else {
+                    Button(
+                        onClick = onToggleOverlay,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("OPEN FLOATING MONITOR")
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (overlayVisible) {
+                        "Running. The panel remains visible while the game is in the foreground."
+                    } else {
+                        "Android will ask for 'Display over other apps' permission the first time."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = FFNITertiary
+                )
             }
         }
 

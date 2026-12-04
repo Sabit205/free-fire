@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
@@ -65,9 +67,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ffni.inspector.core.CaptureState
 import com.ffni.inspector.core.CaptureStatus
+import com.ffni.inspector.data.EventEntity
 import com.ffni.inspector.data.SessionEntity
 import com.ffni.inspector.ui.components.shareExport
 import com.ffni.inspector.ui.screens.DashboardScreen
+import com.ffni.inspector.ui.screens.DecoderScreen
 import com.ffni.inspector.ui.screens.ExplorerScreen
 import com.ffni.inspector.ui.screens.PacketsScreen
 import com.ffni.inspector.ui.screens.SessionsScreen
@@ -99,7 +103,8 @@ private val bottomDestinations = listOf(
 @Composable
 fun FFNIApp(
     viewModel: AppViewModel,
-    onRequestVpnConsent: (Intent) -> Unit
+    onRequestVpnConsent: (Intent) -> Unit,
+    onToggleOverlay: () -> Unit
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -108,6 +113,7 @@ fun FFNIApp(
     val status by viewModel.status.collectAsStateWithLifecycle()
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val selectedSessionId by viewModel.selectedSessionId.collectAsStateWithLifecycle()
+    val overlayVisible by viewModel.overlayVisible.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.message.collect { message ->
@@ -125,6 +131,14 @@ fun FFNIApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "dashboard"
 
+    val openEventDecoder: (EventEntity) -> Unit = { event ->
+        viewModel.openDecoder(
+            "EVENT #${event.id} · ${event.protocol}",
+            event.packetHex ?: event.headerHex
+        )
+        navController.navigate("decoder") { launchSingleTop = true }
+    }
+
     Scaffold(
         containerColor = FFNIBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -133,8 +147,13 @@ fun FFNIApp(
                 status = status,
                 sessions = sessions,
                 selectedSessionId = selectedSessionId,
+                overlayVisible = overlayVisible,
                 onSelectSession = viewModel::selectSession,
+                onToggleOverlay = onToggleOverlay,
                 onNavigate = { route ->
+                    if (route == "decoder") {
+                        viewModel.openDecoder("MANUAL HEX", null)
+                    }
                     navController.navigate(route) { launchSingleTop = true }
                 }
             )
@@ -188,13 +207,20 @@ fun FFNIApp(
                 DashboardScreen(
                     viewModel = viewModel,
                     onRequestVpnConsent = onRequestVpnConsent,
+                    onToggleOverlay = onToggleOverlay,
                     onOpenTimeline = { navController.navigate("timeline") { launchSingleTop = true } }
                 )
             }
-            composable("packets") { PacketsScreen(viewModel) }
-            composable("explorer") { ExplorerScreen(viewModel) }
+            composable("packets") { PacketsScreen(viewModel, onOpenDecoder = openEventDecoder) }
+            composable("explorer") { ExplorerScreen(viewModel, onOpenDecoder = openEventDecoder) }
             composable("terminal") { TerminalScreen(viewModel) }
             composable("sessions") { SessionsScreen(viewModel) }
+            composable("decoder") {
+                DecoderScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
             composable("timeline") {
                 TimelineScreen(
                     viewModel = viewModel,
@@ -217,7 +243,9 @@ private fun FFNITopBar(
     status: CaptureStatus,
     sessions: List<SessionEntity>,
     selectedSessionId: Long?,
+    overlayVisible: Boolean,
     onSelectSession: (Long) -> Unit,
+    onToggleOverlay: () -> Unit,
     onNavigate: (String) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -298,6 +326,20 @@ private fun FFNITopBar(
             }
         },
         actions = {
+            IconButton(onClick = { onNavigate("decoder") }) {
+                Icon(Icons.Default.Code, contentDescription = "Packet decoder")
+            }
+            IconButton(onClick = onToggleOverlay) {
+                Icon(
+                    Icons.Default.PictureInPictureAlt,
+                    contentDescription = if (overlayVisible) {
+                        "Close live popup"
+                    } else {
+                        "Open resizable live popup"
+                    },
+                    tint = if (overlayVisible) FFNIPrimary else FFNIMuted
+                )
+            }
             IconButton(onClick = { onNavigate("timeline") }) {
                 Icon(Icons.Default.Timeline, contentDescription = "Game timeline")
             }

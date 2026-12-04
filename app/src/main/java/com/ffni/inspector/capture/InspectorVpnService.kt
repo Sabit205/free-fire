@@ -60,6 +60,7 @@ class InspectorVpnService : VpnService() {
 
     private fun startTunnel(intent: Intent) {
         if (engine != null) return
+        stopping = false
 
         startForegroundCompat(buildNotification("Starting capture…"))
 
@@ -70,6 +71,7 @@ class InspectorVpnService : VpnService() {
             com.ffni.inspector.data.SettingsStore.DEFAULT_MAX_EVENTS
         )
         val recordPackets = intent.getBooleanExtra(EXTRA_RECORD_PACKETS, true)
+        val storePacketBytes = intent.getBooleanExtra(EXTRA_STORE_PACKET_BYTES, true)
         if (sessionId == 0L || packages.isEmpty()) {
             controller.onEngineFailed("Capture configuration was incomplete")
             stopSelf()
@@ -124,7 +126,8 @@ class InspectorVpnService : VpnService() {
 
         val settings = CaptureSettings(
             maxEventsPerSession = maxEvents,
-            recordPacketEvents = recordPackets
+            recordPacketEvents = recordPackets,
+            storePacketBytes = storePacketBytes
         )
 
         val newEngine = TunnelEngine(
@@ -153,13 +156,24 @@ class InspectorVpnService : VpnService() {
         if (stopping) return
         stopping = true
         val current = engine
+        engine = null
         if (current == null) {
             controller.onEngineTerminated(reason)
-            stopForegroundCompat()
-            stopSelf()
-            return
+        } else {
+            current.stop(reason)
         }
-        current.stop(reason)
+        // Close the TUN descriptor even if the engine already did its own
+        // cleanup; this is what removes the system VPN key icon.
+        runCatching { tun?.close() }
+        tun = null
+        stopForegroundCompat()
+        stopSelf()
+    }
+
+    /** Swiping the app away must not leave a VPN tunnel running. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopTunnel("App removed from recent tasks")
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onRevoke() {
@@ -168,9 +182,12 @@ class InspectorVpnService : VpnService() {
     }
 
     override fun onDestroy() {
-        engine?.stop("Capture service destroyed")
+        val current = engine
+        engine = null
+        current?.stop("Capture service destroyed")
         runCatching { tun?.close() }
         tun = null
+        stopForegroundCompat()
         super.onDestroy()
     }
 
@@ -261,6 +278,7 @@ class InspectorVpnService : VpnService() {
         const val EXTRA_PACKAGES = "packages"
         const val EXTRA_MAX_EVENTS = "max_events"
         const val EXTRA_RECORD_PACKETS = "record_packets"
+        const val EXTRA_STORE_PACKET_BYTES = "store_packet_bytes"
 
         private const val CHANNEL_ID = "ffni_capture"
         private const val NOTIFICATION_ID = 1001

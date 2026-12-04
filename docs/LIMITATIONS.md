@@ -87,12 +87,18 @@ Limits:
 - Proprietary game protocols are shown as raw TCP/UDP metadata only. The app does not guess
   HTTP requests that were never observed.
 
-## 7. PCAP exports
+## 7. PCAP exports and the packet decoder
 
-PCAP files are generated from stored IP + transport header bytes. Payload bytes are not stored,
-so records are shorter than the original packet. The original IP total length is preserved in
-the PCAP record header, and Wireshark will show the packets as truncated. This is intentional
-and is stated in the export note and README.
+PCAP files are generated from stored IP + transport header bytes. Payload bytes are not included
+in the PCAP, so records are shorter than the original packet. The original IP total length is
+preserved in the PCAP record header, and Wireshark will show the packets as truncated. This is
+intentional and is stated in the export note and README.
+
+The in-app decoder uses a separate optional prefix of up to 256 bytes per packet, stored only
+when *Store packet bytes for the decoder* is enabled. That prefix can include plaintext
+application bytes (for example a DNS question or a TLS ClientHello). It is stored locally, is
+never uploaded, and is omitted from PCAP exports. Encrypted TLS/QUIC records remain unreadable;
+the decoder reports their length and type only.
 
 ## 8. Battery and background execution
 

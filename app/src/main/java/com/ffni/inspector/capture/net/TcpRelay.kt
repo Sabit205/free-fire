@@ -498,7 +498,8 @@ class TcpRelay(
                 attribution = Attribution.VERIFIED,
                 appPackage = host.attributionPackages,
                 detail = "TCP $flags payload=$payloadSize B",
-                headerHex = PacketCodec.headerPrefix(packet, minOf(packet.size, headerLength))
+                headerHex = PacketCodec.headerPrefix(packet, minOf(packet.size, headerLength)),
+                packetHex = if (host.storePacketBytes) PacketCodec.packetPrefix(packet) else null
             )
         )
     }
@@ -536,7 +537,8 @@ class TcpRelay(
                     state = "CLIENT_HELLO",
                     attribution = Attribution.VERIFIED,
                     appPackage = host.attributionPackages,
-                    detail = "TLS ClientHello SNI observed (${com.ffni.inspector.core.net.TlsClientHello.recordVersion(prefix)}); payload remains encrypted"
+                    detail = "TLS ClientHello SNI observed (${com.ffni.inspector.core.net.TlsClientHello.recordVersion(prefix)}); payload remains encrypted",
+                    packetHex = if (host.storePacketBytes) PacketCodec.packetPrefix(prefix) else null
                 )
             )
         } else if (prefix.size >= 4096) {

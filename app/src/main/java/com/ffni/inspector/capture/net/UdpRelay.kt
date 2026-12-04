@@ -135,7 +135,8 @@ class UdpRelay(
                 },
                 appPackage = host.attributionPackages,
                 detail = "UDP payload=$payloadSize B",
-                headerHex = PacketCodec.headerPrefix(packet, minOf(packet.size, 20 + 8))
+                headerHex = PacketCodec.headerPrefix(packet, minOf(packet.size, 20 + 8)),
+                packetHex = if (host.storePacketBytes) PacketCodec.packetPrefix(packet) else null
             )
         )
     }

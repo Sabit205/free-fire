@@ -275,7 +275,11 @@ private fun directionGlyph(direction: String): String = when (direction) {
 }
 
 @Composable
-fun EventDetailDialog(event: EventEntity, onDismiss: () -> Unit) {
+fun EventDetailDialog(
+    event: EventEntity,
+    onDismiss: () -> Unit,
+    onDecode: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val fullText = buildString {
         appendLine("event_id=${event.id}")
@@ -338,13 +342,17 @@ fun EventDetailDialog(event: EventEntity, onDismiss: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "CAPTURED HEADER BYTES",
+                    text = if (!event.packetHex.isNullOrBlank()) {
+                        "CAPTURED PACKET BYTES (PREFIX)"
+                    } else {
+                        "CAPTURED HEADER BYTES"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = FFNIMuted
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = formatHexDump(event.headerHex),
+                    text = formatHexDump(event.packetHex ?: event.headerHex),
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                     color = FFNITertiary
                 )
@@ -354,6 +362,12 @@ fun EventDetailDialog(event: EventEntity, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
+                    if (onDecode != null && !(event.packetHex ?: event.headerHex).isNullOrBlank()) {
+                        OutlinedButton(onClick = onDecode) {
+                            Text("DECODE")
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
                     OutlinedButton(
                         onClick = {
                             copyToClipboard(context, "FFNI event", fullText)

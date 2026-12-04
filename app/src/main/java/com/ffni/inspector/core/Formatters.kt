@@ -54,17 +54,26 @@ fun ByteArray.toHex(): String {
     return String(out)
 }
 
-/** Formats a hex string as an offset-prefixed dump, used by the detail dialogs. */
+/** Formats a hex string as an offset-prefixed dump with an ASCII column. */
 fun formatHexDump(hex: String?): String {
-    if (hex.isNullOrBlank()) return "(no header bytes stored)"
+    if (hex.isNullOrBlank()) return "(no packet bytes stored)"
     val bytes = hexToBytesOrNull(hex) ?: return "(invalid hex)"
     val builder = StringBuilder()
     var offset = 0
     while (offset < bytes.size) {
         val end = minOf(offset + 16, bytes.size)
         builder.append(String.format(Locale.US, "%04X  ", offset))
-        for (i in offset until end) {
-            builder.append(String.format(Locale.US, "%02X ", bytes[i].toInt() and 0xFF))
+        for (index in offset until offset + 16) {
+            if (index < end) {
+                builder.append(String.format(Locale.US, "%02X ", bytes[index].toInt() and 0xFF))
+            } else {
+                builder.append("   ")
+            }
+        }
+        builder.append(' ')
+        for (index in offset until end) {
+            val value = bytes[index].toInt() and 0xFF
+            builder.append(if (value in 32..126) value.toChar() else '.')
         }
         builder.append('\n')
         offset = end

@@ -144,6 +144,10 @@ class CaptureController(
                     InspectorVpnService.EXTRA_RECORD_PACKETS,
                     captureSettings.recordPacketEvents
                 )
+                .putExtra(
+                    InspectorVpnService.EXTRA_STORE_PACKET_BYTES,
+                    captureSettings.storePacketBytes
+                )
             ContextCompat.startForegroundService(context, intent)
             Result.success(Unit)
         } catch (t: Throwable) {

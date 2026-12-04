@@ -31,12 +31,14 @@ Result: **BUILD SUCCESSFUL**.
 | --- | ---: | ---: | ---: | ---: |
 | `DnsMessageTest` | 4 | 0 | 0 | 0 |
 | `PacketCodecTest` | 4 | 0 | 0 | 0 |
+| `PacketDecoderTest` | 6 | 0 | 0 | 0 |
 | `TlsClientHelloTest` | 2 | 0 | 0 | 0 |
 | `PcapFormatTest` | 2 | 0 | 0 | 0 |
-| **Total** | **12** | **0** | **0** | **0** |
+| **Total** | **18** | **0** | **0** | **0** |
 
-The tests exercise the pure-Kotlin packet/DNS/TLS/PCAP code. Room, Compose, the VPN service and
-the relay are covered by compilation only. That is why the on-device checklist below matters.
+The tests exercise the pure-Kotlin packet/DNS/TLS/decoder/PCAP code. Room, Compose, the VPN
+service and the relay are covered by compilation only. That is why the on-device checklist below
+matters.
 
 ## Not verified yet
 
@@ -59,8 +61,14 @@ the relay are covered by compilation only. That is why the on-device checklist b
 7. Open the lobby and start a match; mark those events in Timeline and confirm the ±30 s
    analysis shows traffic.
 8. Stop capture; open Sessions and export JSON/CSV/PCAP; verify the share sheet opens.
-9. Restart the app and confirm the session history and exports persist.
-10. If the game cannot connect, stop capture and inspect `adb logcat` / the session report;
+9. Tap the popup icon in the top bar, grant "Display over other apps", and confirm the
+   resizable live panel stays above the game. Drag its title bar and the ◢ corner; close it.
+10. Stop capture via the app, then swipe the app out of recents; confirm the Android VPN key icon
+    and the foreground notification both disappear.
+11. Open a stored packet, press DECODE, and confirm the IPv4/TCP/UDP/DNS/TLS fields and hex/ASCII
+    dump render. Paste a packet hex manually and decode it.
+12. Restart the app and confirm the session history and exports persist.
+13. If the game cannot connect, stop capture and inspect `adb logcat` / the session report;
     the userspace TCP relay is the most likely source of a compatibility bug.
 
 ## GitHub Actions

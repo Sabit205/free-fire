@@ -48,7 +48,10 @@ import com.ffni.inspector.ui.theme.FFNIWarning
 import kotlinx.coroutines.delay
 
 @Composable
-fun ExplorerScreen(viewModel: AppViewModel) {
+fun ExplorerScreen(
+    viewModel: AppViewModel,
+    onOpenDecoder: (EventEntity) -> Unit
+) {
     val context = LocalContext.current
     val sessionId by viewModel.selectedSessionId.collectAsStateWithLifecycle()
     val exporting by viewModel.exporting.collectAsStateWithLifecycle()
@@ -218,6 +221,13 @@ fun ExplorerScreen(viewModel: AppViewModel) {
     }
 
     selectedEvent?.let { event ->
-        EventDetailDialog(event = event, onDismiss = { selectedEvent = null })
+        EventDetailDialog(
+            event = event,
+            onDismiss = { selectedEvent = null },
+            onDecode = {
+                selectedEvent = null
+                onOpenDecoder(event)
+            }
+        )
     }
 }

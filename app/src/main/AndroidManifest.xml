@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Resizable live popup shown on top of the game. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!--
       Package visibility: we only query launcher apps so we can find installed
       Free Fire / Free Fire MAX variants. No QUERY_ALL_PACKAGES is requested.
@@ -46,7 +49,8 @@
             android:name=".capture.InspectorVpnService"
             android:exported="false"
             android:foregroundServiceType="specialUse"
-            android:permission="android.permission.BIND_VPN_SERVICE">
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:stopWithTask="true">
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>

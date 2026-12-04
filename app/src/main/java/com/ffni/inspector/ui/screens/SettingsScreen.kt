@@ -47,6 +47,7 @@ fun SettingsScreen(viewModel: AppViewModel, onBack: () -> Unit) {
     val selectedPackages by viewModel.selectedPackages.collectAsStateWithLifecycle()
     val maxEvents by viewModel.maxEventsPerSession.collectAsStateWithLifecycle()
     val recordPackets by viewModel.recordPacketEvents.collectAsStateWithLifecycle()
+    val storePacketBytes by viewModel.storePacketBytes.collectAsStateWithLifecycle()
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
 
     var sliderValue by remember(maxEvents) { mutableStateOf(maxEvents.toFloat()) }
@@ -198,6 +199,30 @@ fun SettingsScreen(viewModel: AppViewModel, onBack: () -> Unit) {
                         onCheckedChange = viewModel::setRecordPacketEvents
                     )
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Store packet bytes for the decoder",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFFDCFCE7)
+                        )
+                        Text(
+                            text = "Keeps up to 256 bytes of each packet locally so the " +
+                                "in-app decoder can show IP/TCP/UDP/DNS/TLS fields. " +
+                                "Encrypted payloads remain unreadable.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FFNIMuted
+                        )
+                    }
+                    Switch(
+                        checked = storePacketBytes,
+                        onCheckedChange = viewModel::setStorePacketBytes
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Applies to the next capture session.",
@@ -214,7 +239,8 @@ fun SettingsScreen(viewModel: AppViewModel, onBack: () -> Unit) {
                     "There is no backend server, account system or cloud sync.",
                     "TLS certificates are never intercepted and payloads are never decrypted.",
                     "DNS queries are forwarded to the phone's configured resolvers over a protected socket so hostnames can be correlated.",
-                    "Exports contain metadata only. PCAP exports contain IP/TCP/UDP headers without payload bytes.",
+                    "Captured packet prefixes (up to 256 bytes) are stored locally only to power the in-app decoder; nothing is uploaded.",
+                    "Exports contain metadata and the stored packet prefix where enabled. PCAP exports contain IP/TCP/UDP headers only.",
                     "Sessions and exports live in app-specific storage and disappear when the app is uninstalled."
                 ).forEach { item ->
                     Row(modifier = Modifier.padding(vertical = 2.dp)) {

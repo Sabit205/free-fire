@@ -7,6 +7,7 @@ import com.ffni.inspector.data.AppDatabase
 import com.ffni.inspector.data.SettingsStore
 import com.ffni.inspector.export.ExportManager
 import com.ffni.inspector.terminal.TerminalEngine
+import com.ffni.inspector.ui.overlay.LiveOverlayController
 
 class AppContainer(context: Application) {
     private val appContext = context.applicationContext
@@ -18,6 +19,8 @@ class AppContainer(context: Application) {
         CaptureController(appContext, database, settings, gamePackages)
     val exportManager: ExportManager = ExportManager(appContext, database)
     val terminal: TerminalEngine = TerminalEngine(database, captureController, exportManager)
+    val liveOverlay: LiveOverlayController =
+        LiveOverlayController(appContext, captureController)
 }
 
 class FFNIApplication : Application() {

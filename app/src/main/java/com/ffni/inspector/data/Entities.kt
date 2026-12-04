@@ -50,7 +50,13 @@ data class EventEntity(
     val attribution: String = "UNKNOWN",
     val appPackage: String? = null,
     val detail: String? = null,
-    val headerHex: String? = null
+    val headerHex: String? = null,
+    /**
+     * First bytes of the raw IP packet (or the raw DNS/TLS message for those
+     * event kinds), stored only when the user enables packet-byte storage.
+     * Used by the in-app decoder.
+     */
+    val packetHex: String? = null
 )
 
 data class ProtocolAgg(

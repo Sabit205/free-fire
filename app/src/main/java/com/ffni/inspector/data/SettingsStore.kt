@@ -20,6 +20,7 @@ class SettingsStore(private val context: Context) {
         val PACKAGES: Preferences.Key<Set<String>> = stringSetPreferencesKey("selected_packages")
         val MAX_EVENTS: Preferences.Key<Int> = intPreferencesKey("max_events_per_session")
         val RECORD_PACKETS: Preferences.Key<Boolean> = booleanPreferencesKey("record_packet_events")
+        val STORE_BYTES: Preferences.Key<Boolean> = booleanPreferencesKey("store_packet_bytes")
     }
 
     val selectedPackages: Flow<Set<String>> =
@@ -30,6 +31,9 @@ class SettingsStore(private val context: Context) {
 
     val recordPacketEvents: Flow<Boolean> =
         context.settingsDataStore.data.map { prefs -> prefs[Keys.RECORD_PACKETS] ?: true }
+
+    val storePacketBytes: Flow<Boolean> =
+        context.settingsDataStore.data.map { prefs -> prefs[Keys.STORE_BYTES] ?: true }
 
     suspend fun setSelectedPackages(packages: Set<String>) {
         context.settingsDataStore.edit { prefs -> prefs[Keys.PACKAGES] = packages }
@@ -45,11 +49,16 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { prefs -> prefs[Keys.RECORD_PACKETS] = value }
     }
 
+    suspend fun setStorePacketBytes(value: Boolean) {
+        context.settingsDataStore.edit { prefs -> prefs[Keys.STORE_BYTES] = value }
+    }
+
     suspend fun snapshot(): CaptureSettings {
         val prefs = context.settingsDataStore.data.first()
         return CaptureSettings(
             maxEventsPerSession = prefs[Keys.MAX_EVENTS] ?: DEFAULT_MAX_EVENTS,
-            recordPacketEvents = prefs[Keys.RECORD_PACKETS] ?: true
+            recordPacketEvents = prefs[Keys.RECORD_PACKETS] ?: true,
+            storePacketBytes = prefs[Keys.STORE_BYTES] ?: true
         )
     }
 

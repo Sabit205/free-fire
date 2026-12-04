@@ -94,6 +94,7 @@ class TunnelEngine(
     override val localIpBytes: ByteArray = PacketCodec.ipv4ToBytes(TunnelConfig.ADDRESS)!!
     override val attributionPackages: String = packages.joinToString(",")
     override val recordPacketEvents: Boolean = settings.recordPacketEvents
+    override val storePacketBytes: Boolean = settings.storePacketBytes
 
     fun start() {
         scope.launch { writerLoop() }
@@ -372,7 +373,12 @@ class TunnelEngine(
                 attribution = attribution,
                 appPackage = attributionPackages,
                 detail = detail,
-                headerHex = PacketCodec.headerPrefix(packet, minOf(packet.size, headerLength))
+                headerHex = PacketCodec.headerPrefix(packet, minOf(packet.size, headerLength)),
+                packetHex = if (settings.storePacketBytes) {
+                    PacketCodec.packetPrefix(packet)
+                } else {
+                    null
+                }
             )
         )
     }

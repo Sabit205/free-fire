@@ -6,6 +6,8 @@ import com.ffni.inspector.core.Kind
 import com.ffni.inspector.core.Proto
 import com.ffni.inspector.core.net.DnsMessage
 import com.ffni.inspector.core.net.PacketCodec
+import com.ffni.inspector.core.net.PacketDecoder
+import com.ffni.inspector.core.toHex
 import com.ffni.inspector.data.EventEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +57,12 @@ class DnsForwarder(
                     state = "QUERY",
                     attribution = Attribution.VERIFIED,
                     appPackage = host.attributionPackages,
-                    detail = "query ${DnsMessage.typeName(query.type)} ${query.name}"
+                    detail = "query ${DnsMessage.typeName(query.type)} ${query.name}",
+                    packetHex = if (host.storePacketBytes) {
+                        rawPacket.copyOfRange(0, minOf(length, PacketDecoder.MAX_STORED_BYTES)).toHex()
+                    } else {
+                        null
+                    }
                 )
             )
         }
@@ -133,7 +140,15 @@ class DnsForwarder(
                         state = if (parsed != null && parsed.responseCode == 0) "ANSWERED" else "RCODE_${parsed?.responseCode}",
                         attribution = Attribution.VERIFIED,
                         appPackage = host.attributionPackages,
-                        detail = answerSummary.ifBlank { "DNS response with no address records" }
+                        detail = answerSummary.ifBlank { "DNS response with no address records" },
+                        packetHex = if (host.storePacketBytes) {
+                            response.copyOfRange(
+                                0,
+                                minOf(response.size, PacketDecoder.MAX_STORED_BYTES)
+                            ).toHex()
+                        } else {
+                            null
+                        }
                     )
                 )
             }

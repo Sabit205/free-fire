@@ -331,6 +331,12 @@ object PacketCodec {
         return data.copyOfRange(0, safeLength).toHexString()
     }
 
+    /** Raw packet prefix used by the in-app decoder. */
+    fun packetPrefix(data: ByteArray, maxBytes: Int = 256): String {
+        val safeLength = minOf(data.size, maxBytes)
+        return data.copyOfRange(0, safeLength).toHexString()
+    }
+
     private fun ByteArray.toHexString(): String {
         val chars = "0123456789ABCDEF"
         val sb = StringBuilder(size * 2)

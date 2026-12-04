@@ -23,8 +23,13 @@ credential harvester.
   selected Free Fire / Free Fire MAX packages. Unrelated app traffic does not enter the tunnel.
 - **Live dashboard** — state, session timer, upload/download, packet rate, protocol mix,
   active flows, game-event quick markers.
+- **Resizable live popup** — a draggable system overlay that stays above Free Fire and updates
+  every second (PPS, traffic, protocol counts, top flows). Drag the title bar to move it and the
+  ◢ corner to resize it.
+- **Packet decoder** — decode stored or pasted bytes into IPv4/IPv6, TCP/UDP/ICMP, DNS,
+  TLS ClientHello (SNI), QUIC and plaintext HTTP layers, with a hex + ASCII dump.
 - **Packet inspector** — timestamp, endpoints, protocol, direction, size, connection id,
-  hostname, attribution label and captured header bytes (payloads are not stored).
+  hostname, attribution label and a captured packet prefix for the decoder.
 - **Request/connection explorer** — CMD-style rows with protocol, kind, direction, time-range,
   destination and text filters, sorting, copy and export.
 - **Terminal** — `help`, `status`, `connections`, `packets`, `protocols`, `dns`, `traffic`,
@@ -205,8 +210,12 @@ distinction is shown in the UI and in exports.
 - No backend, no account, no automatic upload, no analytics.
 - No TLS interception, no certificate installation, no decryption, no packet injection.
 - No game modification, no automated requests to game servers, no credential extraction.
-- Only packet **headers** (IP + TCP/UDP header bytes, capped at 128 bytes) are stored in the DB.
-  DNS query names and TLS SNI are stored as metadata; TLS/QUIC payloads are never stored.
+- Packet **headers** (IP + TCP/UDP header bytes, capped at 128 bytes) are stored in the DB.
+  DNS query names and TLS SNI are stored as metadata. TLS/QUIC payloads are never decrypted.
+- The decoder can additionally store a **prefix of up to 256 bytes per packet** locally
+  (Settings → *Store packet bytes for the decoder*, on by default). This is what allows the
+  in-app decoder to show IP/TCP/UDP/DNS/TLS fields. It can be disabled before a capture to save
+  space; existing sessions keep whatever they stored.
 - Exports are written to the app's scoped external files directory and shared explicitly by
   the user. PCAP files contain headers without payload bytes.
 - All local data is removed when the app is uninstalled.
@@ -220,8 +229,8 @@ distinction is shown in the UI and in exports.
 | PCAP | `LINKTYPE_RAW` records containing captured IP/TCP/UDP headers only; original IP lengths preserved |
 
 PCAP exports are useful for reviewing endpoints, flags and ports in Wireshark, but they are
-**not** full packet captures and will show as truncated. This is intentional: payloads are
-never stored.
+**not** full packet captures and will show as truncated. This is intentional: PCAP exports
+contain header bytes only; the optional decoder prefix is not included in the PCAP.
 
 ## Tests
 
@@ -235,6 +244,7 @@ Pure-JVM tests cover:
 - TCP MSS option parsing,
 - DNS query/response parsing (including compression pointers) and SERVFAIL construction,
 - TLS ClientHello SNI extraction and truncation safety,
+- full packet decoding for IPv4/TCP/UDP/DNS/TLS, raw DNS, truncation safety and invalid hex,
 - PCAP global header/record layout.
 
 The UI, VPN service and relay are validated by compilation in GitHub Actions; no instrumented

@@ -24,6 +24,7 @@ interface RelayHost {
     val attributionPackages: String
     val dnsCache: DnsCache
     val recordPacketEvents: Boolean
+    val storePacketBytes: Boolean
 
     fun enqueuePacket(packet: ByteArray)
     fun recordEvent(event: EventEntity)

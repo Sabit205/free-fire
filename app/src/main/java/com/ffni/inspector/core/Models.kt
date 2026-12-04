@@ -128,7 +128,8 @@ data class GameApp(
 
 data class CaptureSettings(
     val maxEventsPerSession: Int = 120_000,
-    val recordPacketEvents: Boolean = true
+    val recordPacketEvents: Boolean = true,
+    val storePacketBytes: Boolean = true
 )
 
 enum class TimelineType(val label: String, val wire: String) {

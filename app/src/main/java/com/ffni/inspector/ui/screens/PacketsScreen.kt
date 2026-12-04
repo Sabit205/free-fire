@@ -35,7 +35,10 @@ import com.ffni.inspector.ui.theme.FFNISurface
 import kotlinx.coroutines.delay
 
 @Composable
-fun PacketsScreen(viewModel: AppViewModel) {
+fun PacketsScreen(
+    viewModel: AppViewModel,
+    onOpenDecoder: (EventEntity) -> Unit
+) {
     val sessionId by viewModel.selectedSessionId.collectAsStateWithLifecycle()
     var protocol by rememberSaveable { mutableStateOf("ALL") }
     var direction by rememberSaveable { mutableStateOf("ALL") }
@@ -108,6 +111,13 @@ fun PacketsScreen(viewModel: AppViewModel) {
     }
 
     selectedEvent?.let { event ->
-        EventDetailDialog(event = event, onDismiss = { selectedEvent = null })
+        EventDetailDialog(
+            event = event,
+            onDismiss = { selectedEvent = null },
+            onDecode = {
+                selectedEvent = null
+                onOpenDecoder(event)
+            }
+        )
     }
 }
