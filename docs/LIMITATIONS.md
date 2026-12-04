@@ -169,3 +169,45 @@ real capture.
 - It will not modify, inject into or automate the game client.
 - It will not capture unrelated apps when only the game package is selected.
 - It will not claim a successful build without a green GitHub Actions run.
+
+## 12. Live event intelligence and screen observation
+
+The eight requested categories are stored with a timestamp, source, confidence, evidence and a
+`VERIFIED` / `INFERRED` status. The two detection sources are not interchangeable.
+
+### Network Analysis
+
+- Only DNS hostnames and TLS ClientHello SNI are inspected. A keyword match can produce a
+  `LOGIN` or `AUTHENTICATION` candidate.
+- These records are always `INFERRED`. The evidence names the hostname and keyword and states
+  that the encrypted payload was not decoded.
+- `BR_MATCH_START`, `CS_MATCH_START`, `FIRE`, `MOVEMENT`, `ZONE` and `MATCH_END` are never
+  emitted from network metadata. DNS/TCP/UDP/TLS metadata cannot prove those events.
+- ECH, DoH/DoT and cached DNS can hide the names, in which case no event is emitted.
+
+### Gameplay Observation
+
+- Requires explicit Android media-projection consent and runs in a `mediaProjection` foreground
+  service. Android shows its own consent dialog; the app cannot start observation without it.
+- Frames are mirrored at reduced resolution and analysed in memory with on-device ML Kit OCR and
+  simple frame comparison. Frames are not saved, exported or uploaded.
+- Visible match-end banners and an `outside the safe zone` warning can be `VERIFIED` visual
+  records. Match-start text, zone text, login/authentication text and ammo deltas are `INFERRED`
+  and their evidence says why. Motion energy is always `LOW` confidence and explicitly not proof
+  of player movement.
+- Visual records are only stored while a capture session is `RUNNING`, so they always attach to a
+  real session. Stopping observation, stopping sharing from the system UI, ending the capture, or
+  using the notification action stops detection immediately.
+- The service never injects touch/key events, never sends matchmaking or game requests, never
+  reads credentials and never automates gameplay.
+- OCR depends on screen size, language, HUD layout, animations and the current game version.
+  A missing or ambiguous cue produces no record rather than a guess. The same visible word can
+  appear in menus, so text mapping is conservative.
+
+### Storage and display
+
+- Network and visual records share a table but are permanently distinguished by `source`; the
+  dashboard and live popup render them in separate sections.
+- Only the most recent records are shown live; full history is queried from the selected session.
+- Live-intelligence records are included in JSON exports under `intelligence_events`. CSV and
+  PCAP exports remain network-metadata exports and do not include them.

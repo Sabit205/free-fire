@@ -8,12 +8,13 @@ game's traffic through a userspace TCP/UDP stack, and stores connection, packet,
 metadata locally. It is a network inspection tool — not a game modification, cheat, proxy or
 credential harvester.
 
-> **Status:** **v1.1.0** adds passive protocol analysis: evidence-labelled connection
-> intelligence, a session dashboard, pattern observations, a correlated protocol timeline,
-> JSON import and analysis exports. Kotlin compilation (`:app:compileDebugKotlin`) and all
-> 36 JVM unit tests (`:app:testDebugUnitTest`) pass locally with JDK 17, Gradle 8.7, AGP 8.5.2
-> and Android SDK 34. v1.0.0 was built and published from a green GitHub Actions run; the
-> v1.1.0 APK is built by the workflow after this commit is pushed. See
+> **Status:** **v1.2.0** adds live event intelligence. Network-side `LOGIN` /
+> `AUTHENTICATION` candidates are inferred only from hostname and TLS SNI keyword correlation,
+> while an optional, user-authorized screen-observation mode uses on-device ML Kit OCR and frame
+> comparison to recognise visible HUD events. Every record carries its timestamp, source,
+> confidence, evidence and `VERIFIED` / `INFERRED` status, and network and visual events are
+> stored and displayed separately. Kotlin compilation and all 55 JVM unit tests pass in GitHub
+> Actions with JDK 17, Gradle 8.7, AGP 8.5.2 and Android SDK 34. See
 > [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 
 ---
@@ -24,9 +25,20 @@ credential harvester.
   selected Free Fire / Free Fire MAX packages. Unrelated app traffic does not enter the tunnel.
 - **Live dashboard** — state, session timer, upload/download, packet rate, protocol mix,
   active flows, game-event quick markers.
-- **Resizable live popup** — a draggable system overlay that stays above Free Fire and updates
-  every second (PPS, traffic, protocol counts, top flows). Drag the title bar to move it and the
-  ◢ corner to resize it.
+- **Live event intelligence** — eight requested categories (`LOGIN`, `AUTHENTICATION`,
+  `BR_MATCH_START`, `CS_MATCH_START`, `FIRE`, `MOVEMENT`, `ZONE`, `MATCH_END`) with timestamp,
+  source, confidence, evidence and `VERIFIED` / `INFERRED` status. Network and visual records are
+  stored and rendered separately.
+- **Network event inference** — DNS hostnames and TLS ClientHello SNI are correlated against
+  conservative login/authentication keywords. Encrypted payloads are never decoded and the
+  evidence explicitly says the result is a hostname-based inference.
+- **Optional gameplay observation** — after a system screen-capture consent dialog, MediaProjection
+  mirrors the screen at reduced resolution and ML Kit OCR plus frame comparison recognise visible
+  HUD events on-device. Stop it from the dashboard or the notification at any time. No control is
+  injected, no gameplay is automated and frames are never written to disk or uploaded.
+- **Live popup monitor** — a draggable system overlay that stays above Free Fire and updates
+  every second (VPN status, PPS, traffic, packet count, flows, then separate network-analysis and
+  gameplay-observation event sections with timestamps and confidence).
 - **Packet decoder** — decode stored or pasted bytes into IPv4/IPv6, TCP/UDP/ICMP, DNS,
   TLS ClientHello (SNI), QUIC and plaintext HTTP layers, with a hex + ASCII dump.
 - **Packet inspector** — timestamp, endpoints, protocol, direction, size, connection id,
@@ -89,6 +101,7 @@ Key packages:
 | `capture/net/UdpRelay.kt` | UDP flow relay |
 | `capture/net/DnsForwarder.kt` | DNS interception, upstream resolution, hostname cache |
 | `analysis/*` | Pure-Kotlin JSON parser, session importer, connection/pattern/timeline analyser and report writers |
+| `intelligence/*` | Live event models, conservative network inference, visual detector, screen-observation service and HUD coordinator |
 | `core/net/*` | Pure-Kotlin packet, DNS, TLS SNI and checksum code (unit-tested) |
 | `data/*` | Room entities/DAO/database and DataStore settings |
 | `export/*` | JSON/CSV/PCAP writers and FileProvider sharing |
@@ -119,6 +132,7 @@ slower than a kernel stack.
 | Compose compiler | 1.5.14 |
 | Compose BOM | 2024.06.00 |
 | Room / KSP | 2.6.1 / 1.9.24-1.0.20 |
+| ML Kit text recognition | 16.0.0 (bundled, on-device) |
 | compileSdk / targetSdk | 34 |
 | minSdk | 29 (Android 10) |
 
@@ -141,12 +155,12 @@ You do **not** need Android Studio, a local Android SDK, an emulator, Docker or 
    - test reports,
    - build logs on failure.
 4. Open the workflow run → **Artifacts** → download the APK artifact (a `.zip`), extract it, and
-   install it on the phone. The APK file is named `FreeFireNetworkInspector-v1.1.0.apk`.
+   install it on the phone. The APK file is named `FreeFireNetworkInspector-v1.2.0.apk`.
 
 ### Install on an Android phone
 
 1. Download the artifact zip from the GitHub Actions run and extract
-   `FreeFireNetworkInspector-v1.1.0.apk`.
+   `FreeFireNetworkInspector-v1.2.0.apk`.
 2. Copy it to the phone (USB, cloud drive, or download the artifact directly on the phone).
 3. Open the APK in Files/Downloads. Android asks to allow installs from that app the first
    time — allow it for the file manager/browser only.
@@ -205,9 +219,13 @@ commit keystores, tokens or credentials.
 4. Use **Packets** for per-packet metadata, **Explore** for filtered events, **Sessions** for
    history/export/import, **Timeline** for game markers, and the **Analysis** icon (or the
    dashboard card) for connection intelligence, patterns and the protocol timeline.
-5. Pause stops recording but keeps the VPN forwarding (so the game keeps working). Stop closes
+5. **Dashboard → DETECTED GAME EVENTS** shows network-analysis and gameplay-observation records
+   in separate sections. To recognise visible HUD events, start capture first, then press
+   **ENABLE SCREEN OBSERVATION** and approve Android's screen-capture dialog. Stop it any time
+   with **STOP SCREEN OBSERVATION**, the notification action, or by ending the capture.
+6. Pause stops recording but keeps the VPN forwarding (so the game keeps working). Stop closes
    the tunnel and finalises the session.
-6. Import a previously exported JSON file from **Sessions → IMPORT JSON**. Imported sessions
+7. Import a previously exported JSON file from **Sessions → IMPORT JSON**. Imported sessions
    are marked `IMPORTED` and are analysed with the same engine; they are never merged into a
    live session.
 
@@ -221,6 +239,13 @@ OEM battery manager is aggressive; whitelist the app if capture stops unexpected
 | `VERIFIED` | Directly observed in the tunnel, with per-app VPN scoping. DNS/TLS details are read from the wire. |
 | `INFERRED` | Derived from ports, heuristics or threshold-based pattern analysis (for example `TLS` on TCP/443, `QUIC` on UDP/443, bursts, idle periods). |
 | `UNKNOWN` | Ambiguous/insufficient data. |
+
+For live intelligence the two sources have different evidence rules:
+
+| Source | Evidence |
+| --- | --- |
+| Network Analysis | DNS hostname / TLS ClientHello SNI keyword match. Always `INFERRED`; the payload was not decoded. |
+| Gameplay Observation | Visible HUD text read on-device with OCR can be `VERIFIED`; ammo deltas, frame motion and ambiguous text are `INFERRED` and say why. |
 
 Android does not expose a reliable per-packet UID inside a VPN. Attribution is therefore
 **verified at the VPN scope** (only the selected packages are routed), not per socket. This
@@ -239,13 +264,15 @@ distinction is shown in the UI and in exports.
   space; existing sessions keep whatever they stored.
 - Exports are written to the app's scoped external files directory and shared explicitly by
   the user. PCAP files contain headers without payload bytes.
+- Screen-observation frames are analysed in memory only. They are never written to storage,
+  uploaded, or used to inject input into the game.
 - All local data is removed when the app is uninstalled.
 
 ## Exports
 
 | Format | Contents |
 | --- | --- |
-| JSON | Session summary + every stored event with metadata and header hex (`ffni.session.export.v1`) |
+| JSON | Session summary + every stored event with metadata and header hex, plus `intelligence_events` with category/source/confidence/status/evidence (`ffni.session.export.v1`) |
 | CSV | One row per event, spreadsheet-friendly |
 | PCAP | `LINKTYPE_RAW` records containing captured IP/TCP/UDP headers only; original IP lengths preserved |
 | Analysis summary JSON | Derived totals, protocol mix, top connections, DNS names, patterns and evidence (`ffni.analysis.summary.v1`) |
@@ -278,7 +305,10 @@ Pure-JVM tests cover:
 - JSON parsing (escapes, BOM, number precision, malformed input),
 - session import (schema validation, tolerant optional fields, malformed-event skipping, imported flag),
 - connection/DNS/TLS correlation, evidence levels, pattern detection and timeline generation,
-- analysis export JSON/CSV validity and escaping.
+- analysis export JSON/CSV validity and escaping,
+- network keyword inference (LOGIN/AUTHENTICATION, confidence, cooldown, non-fabrication),
+- visual detection (match end/start, ambiguous mode cues, zone, auth/login text, ammo delta,
+  motion streaks, cooldown and no-cue silence).
 
 The UI, VPN service and relay are validated by compilation in GitHub Actions; no instrumented
 tests are included because the workflow does not run an emulator. Local verification details
@@ -310,6 +340,14 @@ are in [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 - **Imported sessions are untrusted snapshots.** The importer validates the schema and field
   types and re-generates local event ids. It cannot prove the file came from a real capture, and
   it never replays packets or contacts a server.
+- **Network event inference is deliberately narrow.** Only `LOGIN` and `AUTHENTICATION` can be
+  inferred from hostname/SNI keywords. Match starts, fire, movement, zone and match end cannot be
+  established from encrypted traffic, so the network pipeline never emits them.
+- **Visual recognition is best-effort.** It depends on the visible HUD, OCR quality, screen
+  scaling, language and the game version. `FIRE`/`MOVEMENT` are weaker inferences; a `VERIFIED`
+  label means the HUD text was read, not that a game message was decoded.
+- **Screen observation requires Android's media-projection consent** and a foreground service.
+  The OS or the user can stop sharing at any time, which stops detection immediately.
 - **Debug builds only** in this repository. Release signing and Play policy review are separate.
 - **Some OEMs** kill foreground services aggressively; whitelist the app.
 - **Not affiliated with Garena.** Use only on accounts/devices you are authorised to diagnose.
@@ -340,6 +378,7 @@ free-fire-network-inspector/
 │       ├── core/           # models, formatters, packet/DNS/TLS code
 │       ├── data/           # Room + DataStore
 │       ├── export/         # JSON/CSV/PCAP + sharing
+│       ├── intelligence/   # live event models, network inference, visual HUD observation
 │       ├── terminal/       # read-only command console
 │       └── ui/             # Compose theme, navigation, screens
 ├── docs/LIMITATIONS.md

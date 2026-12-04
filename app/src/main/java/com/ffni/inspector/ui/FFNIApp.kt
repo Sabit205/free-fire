@@ -109,7 +109,8 @@ private val bottomDestinations = listOf(
 fun FFNIApp(
     viewModel: AppViewModel,
     onRequestVpnConsent: (Intent) -> Unit,
-    onToggleOverlay: () -> Unit
+    onToggleOverlay: () -> Unit,
+    onToggleScreenObservation: () -> Unit
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -213,6 +214,7 @@ fun FFNIApp(
                     viewModel = viewModel,
                     onRequestVpnConsent = onRequestVpnConsent,
                     onToggleOverlay = onToggleOverlay,
+                    onToggleScreenObservation = onToggleScreenObservation,
                     onOpenTimeline = { navController.navigate("timeline") { launchSingleTop = true } },
                     onOpenAnalysis = { navController.navigate("analysis") { launchSingleTop = true } }
                 )

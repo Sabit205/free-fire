@@ -65,6 +65,33 @@ data class EventEntity(
     val packetHex: String? = null
 )
 
+/**
+ * A live-intelligence record. Network and visual records share the table but
+ * are permanently distinguished by [source]; the UI always renders them in
+ * separate sections.
+ */
+@Entity(
+    tableName = "intelligence_events",
+    indices = [
+        Index("sessionId"),
+        Index("timestamp"),
+        Index(value = ["sessionId", "timestamp"]),
+        Index("source")
+    ]
+)
+data class IntelligenceEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val sessionId: Long,
+    val timestamp: Long,
+    val category: String,
+    val source: String,
+    val detector: String,
+    val confidence: String,
+    val status: String,
+    val evidence: String,
+    val mode: String? = null
+)
+
 data class ProtocolAgg(
     val protocol: String,
     val count: Long,

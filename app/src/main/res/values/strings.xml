@@ -6,4 +6,8 @@
     <string name="capture_notification_title">Free Fire Network Inspector</string>
     <string name="capture_notification_text">Capturing game network metadata</string>
     <string name="capture_notification_stop">Stop</string>
+    <string name="visual_channel_name">Screen observation</string>
+    <string name="visual_channel_description">Optional on-device visual HUD event detection</string>
+    <string name="visual_notification_title">FFNI visual HUD observation</string>
+    <string name="visual_notification_stop">Stop observation</string>
 </resources>

@@ -12,6 +12,7 @@ import com.ffni.inspector.core.formatFileTimestamp
 import com.ffni.inspector.core.jsonEscape
 import com.ffni.inspector.data.AppDatabase
 import com.ffni.inspector.data.EventEntity
+import com.ffni.inspector.data.IntelligenceEventEntity
 import com.ffni.inspector.data.SessionEntity
 import java.io.File
 import java.util.Locale
@@ -96,13 +97,18 @@ class ExportManager(
             note = analysisNote(format, analysis)
         } else {
             val events = database.eventDao().allForSession(sessionId)
+            val intelligenceEvents = database.intelligenceDao().allForSession(sessionId)
             when (format) {
-                ExportFormat.JSON -> writeJson(file, session, events)
+                ExportFormat.JSON -> writeJson(file, session, events, intelligenceEvents)
                 ExportFormat.CSV -> writeCsv(file, events)
                 ExportFormat.PCAP -> writePcap(file, events)
                 else -> error("Unsupported live export format: $format")
             }
-            eventCount = events.size
+            eventCount = if (format == ExportFormat.JSON) {
+                events.size + intelligenceEvents.size
+            } else {
+                events.size
+            }
             note = when (format) {
                 ExportFormat.PCAP ->
                     "PCAP contains observed IP/TCP/UDP headers only. Payloads are omitted; original IP lengths are preserved."
@@ -149,7 +155,12 @@ class ExportManager(
         file.writeText(text)
     }
 
-    private fun writeJson(file: File, session: SessionEntity, events: List<EventEntity>) {
+    private fun writeJson(
+        file: File,
+        session: SessionEntity,
+        events: List<EventEntity>,
+        intelligenceEvents: List<IntelligenceEventEntity>
+    ) {
         file.bufferedWriter().use { writer ->
             writer.write("{\n")
             writer.write("  \"schema\": \"ffni.session.export.v1\",\n")
@@ -190,6 +201,22 @@ class ExportManager(
                 writer.write("\"header_hex\":${event.headerHex?.let { "\"${jsonEscape(it)}\"" } ?: "null"}")
                 writer.write("}")
                 if (index < events.lastIndex) writer.write(",")
+                writer.write("\n")
+            }
+            writer.write("  ],\n")
+            writer.write("  \"intelligence_events\": [\n")
+            intelligenceEvents.forEachIndexed { index, event ->
+                writer.write("    {")
+                writer.write("\"timestamp\":${event.timestamp},")
+                writer.write("\"category\":\"${jsonEscape(event.category)}\",")
+                writer.write("\"source\":\"${jsonEscape(event.source)}\",")
+                writer.write("\"detector\":\"${jsonEscape(event.detector)}\",")
+                writer.write("\"confidence\":\"${jsonEscape(event.confidence)}\",")
+                writer.write("\"status\":\"${jsonEscape(event.status)}\",")
+                writer.write("\"evidence\":\"${jsonEscape(event.evidence)}\",")
+                writer.write("\"mode\":${event.mode?.let { "\"${jsonEscape(it)}\"" } ?: "null"}")
+                writer.write("}")
+                if (index < intelligenceEvents.lastIndex) writer.write(",")
                 writer.write("\n")
             }
             writer.write("  ]\n")

@@ -17,10 +17,12 @@ import com.ffni.inspector.core.Proto
 import com.ffni.inspector.core.TimelineType
 import com.ffni.inspector.core.TunnelConfig
 import com.ffni.inspector.data.EventEntity
+import com.ffni.inspector.data.IntelligenceEventEntity
 import com.ffni.inspector.data.ProtocolAgg
 import com.ffni.inspector.data.SessionEntity
 import com.ffni.inspector.export.ExportFormat
 import com.ffni.inspector.export.ExportResult
+import com.ffni.inspector.intelligence.ScreenObservationState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -74,6 +76,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     val overlayVisible: StateFlow<Boolean> = container.liveOverlay.visible
+
+    val screenObservationActive: StateFlow<Boolean> = ScreenObservationState.active
+    val screenObservationStatus: StateFlow<String> = ScreenObservationState.status
 
     private val _decoderTarget = MutableStateFlow<DecoderTarget?>(null)
     val decoderTarget: StateFlow<DecoderTarget?> = _decoderTarget.asStateFlow()
@@ -289,6 +294,26 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun dnsEvents(sessionId: Long): Flow<List<EventEntity>> =
         database.eventDao().observeDns(sessionId, 300)
 
+    fun intelligenceEvents(
+        sessionId: Long,
+        limit: Int = 500
+    ): Flow<List<IntelligenceEventEntity>> =
+        database.intelligenceDao().observeForSession(sessionId, limit)
+
+    fun clearIntelligence(sessionId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            database.intelligenceDao().deleteForSession(sessionId)
+        }
+    }
+
+    fun onScreenObservationDenied() {
+        _message.value = "Screen observation permission was not granted"
+    }
+
+    fun onScreenObservationNeedsCapture() {
+        _message.value = "Start a capture session before enabling screen observation"
+    }
+
     fun sessionFlow(id: Long): Flow<SessionEntity?> = database.sessionDao().observe(id)
 
     suspend fun timelineWindow(centerTimestamp: Long): TimelineWindow = withContext(Dispatchers.IO) {
@@ -345,6 +370,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             database.withTransaction {
                 database.eventDao().deleteForSession(id)
+                database.intelligenceDao().deleteForSession(id)
                 database.sessionDao().delete(id)
             }
             if (_selectedSessionId.value == id) {
@@ -357,6 +383,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             database.withTransaction {
                 database.eventDao().deleteAll()
+                database.intelligenceDao().deleteAll()
                 database.sessionDao().deleteAll()
             }
             _selectedSessionId.value = null

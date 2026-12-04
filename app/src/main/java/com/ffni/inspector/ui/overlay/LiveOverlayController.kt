@@ -15,6 +15,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.ffni.inspector.capture.CaptureController
 import com.ffni.inspector.core.CaptureState
@@ -23,6 +24,14 @@ import com.ffni.inspector.core.ConnectionSnapshot
 import com.ffni.inspector.core.StatsSnapshot
 import com.ffni.inspector.core.formatBytes
 import com.ffni.inspector.core.formatDuration
+import com.ffni.inspector.core.formatTime
+import com.ffni.inspector.data.IntelligenceEventEntity
+import com.ffni.inspector.intelligence.DetectionConfidence
+import com.ffni.inspector.intelligence.DetectionStatus
+import com.ffni.inspector.intelligence.IntelligenceCategory
+import com.ffni.inspector.intelligence.IntelligenceSource
+import com.ffni.inspector.intelligence.LiveIntelligenceEngine
+import com.ffni.inspector.intelligence.ScreenObservationState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,7 +55,8 @@ import kotlinx.coroutines.launch
  */
 class LiveOverlayController(
     private val context: Context,
-    private val captureController: CaptureController
+    private val captureController: CaptureController,
+    private val liveIntelligence: LiveIntelligenceEngine
 ) {
 
     private data class Frame(
@@ -54,6 +64,8 @@ class LiveOverlayController(
         val stats: StatsSnapshot,
         val connections: List<ConnectionSnapshot>,
         val dropped: Long,
+        val intelligence: List<IntelligenceEventEntity>,
+        val visualObservationActive: Boolean,
         val now: Long
     )
 
@@ -203,9 +215,21 @@ class LiveOverlayController(
             text = "waiting for capture…"
         }
 
+        val scroll = ScrollView(context).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(
+                body,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
         column.addView(titleRow)
         column.addView(
-            body,
+            scroll,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 0,
@@ -349,15 +373,30 @@ class LiveOverlayController(
                 delay(1_000)
             }
         }
+        val intelligenceFrame = combine(
+            liveIntelligence.recent,
+            ScreenObservationState.active,
+            ticker
+        ) { events, visualActive, now ->
+            Triple(events, visualActive, now)
+        }
         renderJob = scope.launch {
             combine(
                 captureController.status,
                 captureController.stats,
                 captureController.connections,
                 captureController.droppedEvents,
-                ticker
-            ) { status, stats, connections, dropped, now ->
-                Frame(status, stats, connections, dropped, now)
+                intelligenceFrame
+            ) { status, stats, connections, dropped, intelligence ->
+                Frame(
+                    status = status,
+                    stats = stats,
+                    connections = connections,
+                    dropped = dropped,
+                    intelligence = intelligence.first,
+                    visualObservationActive = intelligence.second,
+                    now = intelligence.third
+                )
             }.collect { frame -> render(frame) }
         }
     }
@@ -384,35 +423,77 @@ class LiveOverlayController(
         val session = frame.status.sessionName
             .ifBlank { "no session" }
             .take(38)
+        val vpnStatus = when (state) {
+            CaptureState.RUNNING -> "VPN ACTIVE"
+            CaptureState.PAUSED -> "VPN FORWARDING (PAUSED)"
+            CaptureState.STARTING -> "VPN STARTING"
+            CaptureState.STOPPING -> "VPN STOPPING"
+            CaptureState.ERROR -> "VPN ERROR"
+            CaptureState.IDLE -> "VPN OFF"
+        }
+        val networkEvents = frame.intelligence.filter {
+            IntelligenceSource.fromWire(it.source) == IntelligenceSource.NETWORK
+        }
+        val visualEvents = frame.intelligence.filter {
+            IntelligenceSource.fromWire(it.source) == IntelligenceSource.VISUAL
+        }
 
         val text = buildString {
             appendLine(session)
-            appendLine("elapsed ${formatDuration(elapsed)}   pps ${stats.packetsPerSecond}")
+            appendLine("$vpnStatus · elapsed ${formatDuration(elapsed)}")
+            appendLine("net ${stats.packetsPerSecond} pkt/s · total ${stats.totalPackets} pkt")
             appendLine("↑${formatBytes(stats.uploadBytes)}   ↓${formatBytes(stats.downloadBytes)}")
             appendLine(
-                "pkt ${stats.totalPackets}   flows ${stats.activeConnections}/${stats.connectionsTotal}"
-            )
-            appendLine(
-                "tcp ${stats.tcpPackets}  udp ${stats.udpPackets}  dns ${stats.dnsQueries}  tls ${stats.tlsHandshakes}"
+                "flows ${stats.activeConnections}/${stats.connectionsTotal} · " +
+                    "tcp ${stats.tcpPackets} udp ${stats.udpPackets}"
             )
             if (frame.dropped > 0) appendLine("dropped ${frame.dropped} (storage limit)")
-            appendLine("─ top flows ─")
-            if (frame.connections.isEmpty()) {
-                appendLine("no active flows")
+
+            appendLine("─ NETWORK ANALYSIS ─")
+            if (networkEvents.isEmpty()) {
+                appendLine("no network event evidence")
             } else {
-                frame.connections.take(2).forEach { connection ->
-                    val name = connection.hostname
-                        ?: "${connection.remoteIp}:${connection.remotePort}"
-                    appendLine(name.take(36))
-                    appendLine(
-                        "  ${connection.protocol} ↑${formatBytes(connection.uploadBytes)} " +
-                            "↓${formatBytes(connection.downloadBytes)}"
-                    )
+                networkEvents.take(MAX_EVENTS_PER_SECTION).forEach { event ->
+                    appendLine(networkLine(event))
+                    appendLine("  ${event.detector.take(40)}")
+                }
+            }
+
+            append(
+                if (frame.visualObservationActive) {
+                    "─ GAMEPLAY OBSERVATION (ON) ─\n"
+                } else {
+                    "─ GAMEPLAY OBSERVATION (OFF) ─\n"
+                }
+            )
+            if (!frame.visualObservationActive) {
+                appendLine("on-device OCR is not running")
+            } else if (visualEvents.isEmpty()) {
+                appendLine("no visual event evidence yet")
+            } else {
+                visualEvents.take(MAX_EVENTS_PER_SECTION).forEach { event ->
+                    appendLine(visualLine(event))
+                    appendLine("  ${event.detector.take(40)}")
                 }
             }
             append("drag title • ◢ resize")
         }
         body?.text = text
+    }
+
+    private fun networkLine(event: IntelligenceEventEntity): String {
+        val category = IntelligenceCategory.fromWire(event.category)?.label ?: event.category
+        val confidence = DetectionConfidence.fromWire(event.confidence).label
+        val status = DetectionStatus.fromWire(event.status).label
+        return "${formatTime(event.timestamp)} $category · $status/$confidence"
+    }
+
+    private fun visualLine(event: IntelligenceEventEntity): String {
+        val category = IntelligenceCategory.fromWire(event.category)?.label ?: event.category
+        val confidence = DetectionConfidence.fromWire(event.confidence).label
+        val status = DetectionStatus.fromWire(event.status).label
+        val mode = event.mode?.let { " ($it)" }.orEmpty()
+        return "${formatTime(event.timestamp)} $category$mode · $status/$confidence"
     }
 
     // --- helpers ---
@@ -429,6 +510,7 @@ class LiveOverlayController(
 
         private const val MIN_WIDTH_DP = 210
         private const val MIN_HEIGHT_DP = 150
+        private const val MAX_EVENTS_PER_SECTION = 3
 
         private val BACKGROUND = Color.argb(242, 8, 16, 8)
         private val BORDER = Color.rgb(46, 90, 46)

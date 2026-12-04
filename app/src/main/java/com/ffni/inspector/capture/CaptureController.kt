@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import com.ffni.inspector.core.CaptureState
 import com.ffni.inspector.core.CaptureStatus
 import com.ffni.inspector.core.ConnectionSnapshot
+import com.ffni.inspector.core.Kind
 import com.ffni.inspector.core.SessionStatus
 import com.ffni.inspector.core.StatsSnapshot
 import com.ffni.inspector.data.AppDatabase
@@ -18,8 +19,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -44,6 +48,17 @@ class CaptureController(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val eventChannel = Channel<EventEntity>(8192)
+
+    /**
+     * Low-volume side channel for live intelligence. Only hostname-bearing
+     * metadata (DNS and TLS) is forwarded so a packet flood cannot evict the
+     * login/authentication cues that the visual/network HUD needs.
+     */
+    private val _liveEvents = MutableSharedFlow<EventEntity>(
+        extraBufferCapacity = 256,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val liveEvents = _liveEvents.asSharedFlow()
 
     private val _status = MutableStateFlow(CaptureStatus())
     val status: StateFlow<CaptureStatus> = _status.asStateFlow()
@@ -218,6 +233,9 @@ class CaptureController(
             return
         }
         acceptedEvents.incrementAndGet()
+        if (event.kind == Kind.DNS || event.kind == Kind.TLS) {
+            _liveEvents.tryEmit(event)
+        }
     }
 
     override fun onStatsUpdated(stats: StatsSnapshot) {

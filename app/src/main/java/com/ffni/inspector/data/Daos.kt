@@ -245,3 +245,43 @@ interface EventDao {
     @Query("DELETE FROM events")
     suspend fun deleteAll()
 }
+
+@Dao
+interface IntelligenceDao {
+    @Insert
+    suspend fun insert(event: IntelligenceEventEntity): Long
+
+    @Insert
+    suspend fun insertAll(events: List<IntelligenceEventEntity>)
+
+    @Query(
+        """
+        SELECT * FROM intelligence_events
+        WHERE sessionId = :sessionId
+        ORDER BY timestamp DESC, id DESC
+        LIMIT :limit
+        """
+    )
+    fun observeForSession(
+        sessionId: Long,
+        limit: Int
+    ): Flow<List<IntelligenceEventEntity>>
+
+    @Query(
+        """
+        SELECT * FROM intelligence_events
+        WHERE sessionId = :sessionId
+        ORDER BY timestamp ASC, id ASC
+        """
+    )
+    suspend fun allForSession(sessionId: Long): List<IntelligenceEventEntity>
+
+    @Query("SELECT COUNT(*) FROM intelligence_events WHERE sessionId = :sessionId")
+    suspend fun countForSession(sessionId: Long): Long
+
+    @Query("DELETE FROM intelligence_events WHERE sessionId = :sessionId")
+    suspend fun deleteForSession(sessionId: Long)
+
+    @Query("DELETE FROM intelligence_events")
+    suspend fun deleteAll()
+}

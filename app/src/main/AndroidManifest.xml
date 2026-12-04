@@ -8,6 +8,7 @@
     <!-- VPN capture runs in a foreground service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Resizable live popup shown on top of the game. -->
@@ -58,6 +59,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-initiated network diagnostic VPN capture" />
         </service>
+
+        <service
+            android:name=".intelligence.ScreenObservationService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection"
+            android:stopWithTask="true" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
