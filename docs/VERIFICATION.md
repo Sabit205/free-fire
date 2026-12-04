@@ -59,12 +59,26 @@ session importer, connection/DNS/TLS correlation, evidence levels, pattern detec
 generation and analysis report writers. Room migrations, Compose, the VPN service and the relay
 are covered by compilation only. That is why the on-device checklist below matters.
 
+## v1.1.0 GitHub Actions result
+
+| Item | Value |
+| --- | --- |
+| Commit | `80fd539bdd0b63b03f774b20d2732bb67afce87e` |
+| Workflow run | [`47293040171`](https://github.com/Sabit205/free-fire/actions/runs/47293040171) |
+| Result | **success** (unit tests, debug APK build, APK check, artifact upload) |
+| Artifact | `free-fire-network-inspector-debug-apk` |
+| APK package / version | `com.ffni.inspector` / `1.1.0` (code 2) |
+| APK SHA-256 from the CI artifact | `2790B83414836B8B46514F06FBD2A62B428D250348C75C66FA651E2145B6F4D1` |
+
+The artifact from that exact run was downloaded and inspected with `aapt2`; the package name,
+minSdk 29, targetSdk 34 and version 1.1.0 (code 2) match the source. The CI hash differs from the
+local debug hash because the runner signs with its own debug key.
+
 ## Not verified yet
 
 - **v1.1.0 APK packaging:** the local debug assembly completed and its package/version metadata
-  was verified. GitHub Actions is the authoritative APK build; v1.0.0 was built successfully from
-  run `47278489130`, and the v1.1.0 run must be green before its artifact is described as
-  available.
+  was verified, and the GitHub Actions run for commit `80fd539` succeeded with an uploaded APK.
+  Install the artifact, not the local build, for the authoritative package.
 - **Analysis on a real capture:** the analyser/import/export logic is unit-tested, but a full
   on-device capture has not been attached in this environment. The UI loads analysis
   asynchronously and the Room 2→3 migration is compile-checked only.
