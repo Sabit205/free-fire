@@ -1,6 +1,9 @@
 package com.ffni.inspector
 
 import android.app.Application
+import android.content.ContentResolver
+import com.ffni.inspector.analysis.SessionAnalyzer
+import com.ffni.inspector.analysis.SessionImporter
 import com.ffni.inspector.capture.CaptureController
 import com.ffni.inspector.capture.GamePackages
 import com.ffni.inspector.data.AppDatabase
@@ -17,10 +20,13 @@ class AppContainer(context: Application) {
     val gamePackages: GamePackages = GamePackages(appContext)
     val captureController: CaptureController =
         CaptureController(appContext, database, settings, gamePackages)
-    val exportManager: ExportManager = ExportManager(appContext, database)
+    val analyzer: SessionAnalyzer = SessionAnalyzer()
+    val importer: SessionImporter = SessionImporter()
+    val exportManager: ExportManager = ExportManager(appContext, database, analyzer)
     val terminal: TerminalEngine = TerminalEngine(database, captureController, exportManager)
     val liveOverlay: LiveOverlayController =
         LiveOverlayController(appContext, captureController)
+    val contentResolver: ContentResolver get() = appContext.contentResolver
 }
 
 class FFNIApplication : Application() {

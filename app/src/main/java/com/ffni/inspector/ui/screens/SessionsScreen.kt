@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,17 +53,45 @@ import com.ffni.inspector.ui.theme.FFNISurface
 import com.ffni.inspector.ui.theme.FFNIWarning
 
 @Composable
-fun SessionsScreen(viewModel: AppViewModel) {
+fun SessionsScreen(viewModel: AppViewModel, onOpenAnalysis: (Long) -> Unit) {
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val selectedId by viewModel.selectedSessionId.collectAsStateWithLifecycle()
     val exporting by viewModel.exporting.collectAsStateWithLifecycle()
+    val importing by viewModel.importing.collectAsStateWithLifecycle()
 
     var renameTarget by remember { mutableStateOf<SessionEntity?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<SessionEntity?>(null) }
 
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importSession(uri)
+        }
+    }
+
     if (sessions.isEmpty()) {
-        EmptyState("No sessions stored. Start a capture to create one.")
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "No sessions stored.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FFNIMuted,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("*/*")) },
+                    enabled = !importing
+                ) { Text("IMPORT JSON") }
+            }
+            EmptyState("Start a capture or import an ffni.session.export.v1 file.")
+        }
         return
     }
 
@@ -70,17 +101,43 @@ fun SessionsScreen(viewModel: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text(
-                text = "${sessions.size} sessions · metadata stored locally only",
-                style = MaterialTheme.typography.labelSmall,
-                color = FFNIMuted
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${sessions.size} sessions · metadata stored locally only",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FFNIMuted
+                    )
+                    if (importing) {
+                        Text(
+                            text = "importing and validating JSON…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FFNIWarning
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("*/*")) },
+                    enabled = !importing
+                ) { Text("IMPORT JSON") }
+            }
         }
         items(sessions, key = { it.id }) { session ->
             val selected = session.id == selectedId
             SectionCard(
-                title = if (selected) "● SESSION ${session.id}" else "SESSION ${session.id}",
-                accent = if (selected) FFNIPrimary else FFNIMuted
+                title = buildString {
+                    append("SESSION ${session.id}")
+                    if (session.imported) append(" · IMPORTED")
+                    if (selected) append(" · SELECTED")
+                },
+                accent = when {
+                    session.imported -> FFNIWarning
+                    selected -> FFNIPrimary
+                    else -> FFNIMuted
+                }
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -96,9 +153,10 @@ fun SessionsScreen(viewModel: AppViewModel) {
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${session.status} · ${formatDuration(session.durationMs)}",
+                            text = "${session.status} · ${formatDuration(session.durationMs)}" +
+                                if (session.imported) " · imported" else "",
                             style = MaterialTheme.typography.labelSmall,
-                            color = statusColor(session.status)
+                            color = if (session.imported) FFNIWarning else statusColor(session.status)
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -116,6 +174,10 @@ fun SessionsScreen(viewModel: AppViewModel) {
                         onRename = {
                             renameTarget = session
                             renameValue = session.name
+                        },
+                        onAnalyze = {
+                            viewModel.selectSession(session.id)
+                            onOpenAnalysis(session.id)
                         },
                         onDelete = { deleteTarget = session }
                     )
@@ -229,6 +291,7 @@ private fun SessionActions(
     onExport: (ExportFormat) -> Unit,
     onExportAndShare: (ExportFormat) -> Unit,
     onRename: () -> Unit,
+    onAnalyze: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -244,6 +307,28 @@ private fun SessionActions(
                     menu = false
                 }
             )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Analyze session", style = MaterialTheme.typography.bodySmall) },
+                onClick = {
+                    onAnalyze()
+                    menu = false
+                }
+            )
+            analysisExportItems().forEach { format ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            "Export ${format.label}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    },
+                    onClick = {
+                        onExport(format)
+                        menu = false
+                    }
+                )
+            }
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text("Export JSON", style = MaterialTheme.typography.bodySmall) },

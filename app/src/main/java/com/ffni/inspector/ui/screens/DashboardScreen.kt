@@ -55,7 +55,8 @@ fun DashboardScreen(
     viewModel: AppViewModel,
     onRequestVpnConsent: (android.content.Intent) -> Unit,
     onToggleOverlay: () -> Unit,
-    onOpenTimeline: () -> Unit
+    onOpenTimeline: () -> Unit,
+    onOpenAnalysis: () -> Unit
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
@@ -215,6 +216,23 @@ fun DashboardScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+        }
+
+        item {
+            SectionCard(title = "PASSIVE PROTOCOL ANALYSIS", accent = FFNITertiary) {
+                Text(
+                    text = "Correlate DNS answers, TLS SNI, connections and packet timing. " +
+                        "Review session totals, protocol distribution, top connections and " +
+                        "evidence-labelled pattern observations, then export the analysis.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FFNIMuted
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onOpenAnalysis,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("OPEN ANALYSIS") }
             }
         }
 

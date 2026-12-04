@@ -12,8 +12,9 @@
 | Android SDK | platforms;android-34, build-tools;34.0.0 |
 | Compose BOM | 2024.06.00 |
 
-These tools were used only to catch source errors before handing the project to the cloud
-pipeline. The project does not require a local SDK, and no local APK was assembled.
+These tools were used only to catch source and packaging errors before handing the project to
+the cloud pipeline. The project does not require a local SDK for normal use. A local debug APK
+was assembled for the v1.1.0 packaging check; CI remains authoritative for distribution.
 
 ## Commands run
 
@@ -21,9 +22,22 @@ pipeline. The project does not require a local SDK, and no local APK was assembl
 $env:JAVA_HOME = "<jdk17>"
 $env:ANDROID_HOME = "<android-sdk>"
 .\gradlew.bat :app:compileDebugKotlin :app:testDebugUnitTest --stacktrace --no-daemon
+.\gradlew.bat :app:assembleDebug --no-daemon
 ```
 
-Result: **BUILD SUCCESSFUL**.
+Result: **BUILD SUCCESSFUL** for compilation, all 36 tests and the debug assembly.
+
+Local APK metadata:
+
+| Field | Value |
+| --- | --- |
+| Package | `com.ffni.inspector` |
+| versionName / versionCode | `1.1.0` / `2` |
+| minSdk / targetSdk | 29 / 34 |
+| SHA-256 (local debug build) | `1A8151A45DFD0E9FBD6EE0482C6602F2F951FDE7CDC822EC9957392F63E3AC5C` |
+
+The local APK is a packaging check only; install the APK from the GitHub Actions artifact for
+the authoritative build.
 
 ## Test result
 
@@ -34,16 +48,26 @@ Result: **BUILD SUCCESSFUL**.
 | `PacketDecoderTest` | 6 | 0 | 0 | 0 |
 | `TlsClientHelloTest` | 2 | 0 | 0 | 0 |
 | `PcapFormatTest` | 2 | 0 | 0 | 0 |
-| **Total** | **18** | **0** | **0** | **0** |
+| `JsonParserTest` | 5 | 0 | 0 | 0 |
+| `SessionImporterTest` | 5 | 0 | 0 | 0 |
+| `SessionAnalyzerTest` | 5 | 0 | 0 | 0 |
+| `AnalysisExportWriterTest` | 3 | 0 | 0 | 0 |
+| **Total** | **36** | **0** | **0** | **0** |
 
-The tests exercise the pure-Kotlin packet/DNS/TLS/decoder/PCAP code. Room, Compose, the VPN
-service and the relay are covered by compilation only. That is why the on-device checklist below
-matters.
+The tests exercise the pure-Kotlin packet/DNS/TLS/decoder/PCAP code plus the new JSON parser,
+session importer, connection/DNS/TLS correlation, evidence levels, pattern detection, timeline
+generation and analysis report writers. Room migrations, Compose, the VPN service and the relay
+are covered by compilation only. That is why the on-device checklist below matters.
 
 ## Not verified yet
 
-- **APK packaging:** `:app:assembleDebug` is intentionally not run locally. GitHub Actions is
-  the authoritative APK build.
+- **v1.1.0 APK packaging:** the local debug assembly completed and its package/version metadata
+  was verified. GitHub Actions is the authoritative APK build; v1.0.0 was built successfully from
+  run `47278489130`, and the v1.1.0 run must be green before its artifact is described as
+  available.
+- **Analysis on a real capture:** the analyser/import/export logic is unit-tested, but a full
+  on-device capture has not been attached in this environment. The UI loads analysis
+  asynchronously and the Room 2→3 migration is compile-checked only.
 - **On-device VPN relay:** no Android device/emulator was attached. A successful handshake with
   a real game session still has to be observed on a phone.
 - **OEM/Android-version behaviour:** foreground-service, notification and battery behaviour
@@ -67,8 +91,16 @@ matters.
     and the foreground notification both disappear.
 11. Open a stored packet, press DECODE, and confirm the IPv4/TCP/UDP/DNS/TLS fields and hex/ASCII
     dump render. Paste a packet hex manually and decode it.
-12. Restart the app and confirm the session history and exports persist.
-13. If the game cannot connect, stop capture and inspect `adb logcat` / the session report;
+12. Open **Analysis** from the dashboard/top bar. Confirm session totals, protocol distribution,
+    traffic timeline, top connections and pattern observations render with evidence badges.
+13. Open a connection, confirm its packet/event timeline, then use the protocol timeline filters
+    (DNS/connection/TLS/failure/close/burst and first/last time ranges).
+14. Export the analysis summary, connections CSV, DNS CSV and timeline JSON; confirm the files
+    open in a text editor and contain the same values shown on screen.
+15. Export a live session as JSON, import it with **Sessions → IMPORT JSON**, and confirm the new
+    session is marked `IMPORTED`, keeps its timestamps and produces the same connection counts.
+16. Restart the app and confirm the session history and exports persist (Room 2→3 migration).
+17. If the game cannot connect, stop capture and inspect `adb logcat` / the session report;
     the userspace TCP relay is the most likely source of a compatibility bug.
 
 ## GitHub Actions

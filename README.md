@@ -8,11 +8,12 @@ game's traffic through a userspace TCP/UDP stack, and stores connection, packet,
 metadata locally. It is a network inspection tool — not a game modification, cheat, proxy or
 credential harvester.
 
-> **Status:** Kotlin compilation (`:app:compileDebugKotlin`) and all 12 JVM unit tests
-> (`:app:testDebugUnitTest`) were verified locally with JDK 17, Gradle 8.7, AGP 8.5.2 and
-> Android SDK 34. **No APK was assembled locally**, and no GitHub Actions run has happened
-> yet. The first push to `main` triggers the cloud build; the APK appears under the Actions
-> run's **Artifacts** section only after compilation and tests succeed. See
+> **Status:** **v1.1.0** adds passive protocol analysis: evidence-labelled connection
+> intelligence, a session dashboard, pattern observations, a correlated protocol timeline,
+> JSON import and analysis exports. Kotlin compilation (`:app:compileDebugKotlin`) and all
+> 36 JVM unit tests (`:app:testDebugUnitTest`) pass locally with JDK 17, Gradle 8.7, AGP 8.5.2
+> and Android SDK 34. v1.0.0 was built and published from a green GitHub Actions run; the
+> v1.1.0 APK is built by the workflow after this commit is pushed. See
 > [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 
 ---
@@ -32,13 +33,27 @@ credential harvester.
   hostname, attribution label and a captured packet prefix for the decoder.
 - **Request/connection explorer** — CMD-style rows with protocol, kind, direction, time-range,
   destination and text filters, sorting, copy and export.
+- **Passive protocol analysis** — correlates DNS answers, TLS SNI, IPs and connection ids into
+  per-connection intelligence (endpoints, transport, duration, packet/byte totals, upload/download,
+  status), and classifies every result as `VERIFIED`, `INFERRED` or `UNKNOWN`.
+- **Session dashboard** — totals, unique remote IPs/domains, TCP/UDP/TLS counts, DNS statistics,
+  up/down ratio, protocol distribution, a traffic timeline and the top connections by volume.
+- **Pattern observations** — packet-size repetition, bursts, idle gaps, directional imbalance,
+  repeated connection attempts, DNS frequency, volume changes, failures and retransmissions.
+  These are observations with evidence, never gameplay conclusions.
+- **Protocol timeline** — DNS, connection, TLS, failure, close and burst entries in time order,
+  filterable by type and by first/last 1 or 5 minutes of the session.
+- **Standard JSON import** — accepts `ffni.session.export.v1`, validates the schema, tolerates
+  missing/unknown optional fields, preserves timestamps and marks the result as an imported
+  session (visually distinct from live captures).
 - **Terminal** — `help`, `status`, `connections`, `packets`, `protocols`, `dns`, `traffic`,
   `statistics`, `sessions`, `export`, `clear`. It reads only the app's own captured data.
 - **Session history** — auto-named sessions, rename, delete, export and share.
 - **Game timeline** — manual markers (launch, login, match start/end, lobby, guild, custom)
   with a ±30 second network-activity analysis around each marker.
-- **Exports** — JSON, CSV and header-only PCAP, written to app-specific external storage and
-  shareable through Android's share sheet.
+- **Exports** — session JSON, event CSV, header-only PCAP, plus analysis summary JSON,
+  connections CSV, DNS CSV and protocol timeline JSON, written to app-specific external storage
+  and shareable through Android's share sheet.
 - **DNS correlation** — intercepted DNS queries are forwarded to the phone's resolvers; the
   answers are cached locally to label observed IPs with hostnames.
 - **TLS metadata** — ClientHello SNI and legacy record version are parsed from the wire.
@@ -73,6 +88,7 @@ Key packages:
 | `capture/net/TcpRelay.kt` | Userspace TCP termination/relay |
 | `capture/net/UdpRelay.kt` | UDP flow relay |
 | `capture/net/DnsForwarder.kt` | DNS interception, upstream resolution, hostname cache |
+| `analysis/*` | Pure-Kotlin JSON parser, session importer, connection/pattern/timeline analyser and report writers |
 | `core/net/*` | Pure-Kotlin packet, DNS, TLS SNI and checksum code (unit-tested) |
 | `data/*` | Room entities/DAO/database and DataStore settings |
 | `export/*` | JSON/CSV/PCAP writers and FileProvider sharing |
@@ -186,9 +202,13 @@ commit keystores, tokens or credentials.
    the app cannot capture without it.
 3. Launch the game and play normally. The dashboard updates once per second.
 4. Use **Packets** for per-packet metadata, **Explore** for filtered events, **Sessions** for
-   history/export, and **Timeline** to compare traffic around game events.
+   history/export/import, **Timeline** for game markers, and the **Analysis** icon (or the
+   dashboard card) for connection intelligence, patterns and the protocol timeline.
 5. Pause stops recording but keeps the VPN forwarding (so the game keeps working). Stop closes
    the tunnel and finalises the session.
+6. Import a previously exported JSON file from **Sessions → IMPORT JSON**. Imported sessions
+   are marked `IMPORTED` and are analysed with the same engine; they are never merged into a
+   live session.
 
 The VPN notification stays visible whenever capture runs. Android may kill the service if the
 OEM battery manager is aggressive; whitelist the app if capture stops unexpectedly.
@@ -198,7 +218,7 @@ OEM battery manager is aggressive; whitelist the app if capture stops unexpected
 | Label | Meaning |
 | --- | --- |
 | `VERIFIED` | Directly observed in the tunnel, with per-app VPN scoping. DNS/TLS details are read from the wire. |
-| `INFERRED` | Derived from ports or heuristics (for example `TLS` on TCP/443, `QUIC` on UDP/443). |
+| `INFERRED` | Derived from ports, heuristics or threshold-based pattern analysis (for example `TLS` on TCP/443, `QUIC` on UDP/443, bursts, idle periods). |
 | `UNKNOWN` | Ambiguous/insufficient data. |
 
 Android does not expose a reliable per-packet UID inside a VPN. Attribution is therefore
@@ -224,9 +244,17 @@ distinction is shown in the UI and in exports.
 
 | Format | Contents |
 | --- | --- |
-| JSON | Session summary + every stored event with metadata and header hex |
+| JSON | Session summary + every stored event with metadata and header hex (`ffni.session.export.v1`) |
 | CSV | One row per event, spreadsheet-friendly |
 | PCAP | `LINKTYPE_RAW` records containing captured IP/TCP/UDP headers only; original IP lengths preserved |
+| Analysis summary JSON | Derived totals, protocol mix, top connections, DNS names, patterns and evidence (`ffni.analysis.summary.v1`) |
+| Connections CSV | One row per correlated connection, including SNI, status and confidence |
+| DNS CSV | One row per observed DNS name, answers and correlated IPs |
+| Protocol timeline JSON | Ordered DNS/connection/TLS/failure/close/burst entries (`ffni.analysis.timeline.v1`) |
+
+Analysis exports are derived from the same stored metadata shown in the UI. They never add
+packets, payloads or invented values. PCAP exports remain header-only and cannot be converted
+back into full packets.
 
 PCAP exports are useful for reviewing endpoints, flags and ports in Wireshark, but they are
 **not** full packet captures and will show as truncated. This is intentional: PCAP exports
@@ -245,7 +273,11 @@ Pure-JVM tests cover:
 - DNS query/response parsing (including compression pointers) and SERVFAIL construction,
 - TLS ClientHello SNI extraction and truncation safety,
 - full packet decoding for IPv4/TCP/UDP/DNS/TLS, raw DNS, truncation safety and invalid hex,
-- PCAP global header/record layout.
+- PCAP global header/record layout,
+- JSON parsing (escapes, BOM, number precision, malformed input),
+- session import (schema validation, tolerant optional fields, malformed-event skipping, imported flag),
+- connection/DNS/TLS correlation, evidence levels, pattern detection and timeline generation,
+- analysis export JSON/CSV validity and escaping.
 
 The UI, VPN service and relay are validated by compilation in GitHub Actions; no instrumented
 tests are included because the workflow does not run an emulator. Local verification details
@@ -267,6 +299,16 @@ are in [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
   protected socket; if none are available it falls back to 1.1.1.1 / 8.8.8.8. A network that
   blocks external DNS can make lookups fail (SERVFAIL is returned promptly).
 - **Battery:** continuous VPN + packet processing uses more power. Pause or stop when idle.
+- **Analysis is retrospective.** It reads stored events only; it cannot recover packets that were
+  not captured. Turning off packet-event recording leaves connection lifecycle and DNS/TLS
+  metadata, but packet counts, sizes, bursts and volume changes become unavailable.
+- **Patterns are observations.** Burst, idle, repetition, retry and volume thresholds describe
+  captured timing/counts. They are not proof of cheating, lag, telemetry or server behaviour.
+- **DNS correlation is not ownership.** An observed answer links a name to an IP at that moment;
+  CDNs, shared hosting and cached answers can reuse the same address.
+- **Imported sessions are untrusted snapshots.** The importer validates the schema and field
+  types and re-generates local event ids. It cannot prove the file came from a real capture, and
+  it never replays packets or contacts a server.
 - **Debug builds only** in this repository. Release signing and Play policy review are separate.
 - **Some OEMs** kill foreground services aggressively; whitelist the app.
 - **Not affiliated with Garena.** Use only on accounts/devices you are authorised to diagnose.
@@ -293,6 +335,7 @@ free-fire-network-inspector/
 │   ├── build.gradle.kts
 │   └── src/main/java/com/ffni/inspector/
 │       ├── capture/        # VPN service, tunnel engine, TCP/UDP/DNS relays
+│       ├── analysis/       # JSON import, correlation, patterns, timeline, report writers
 │       ├── core/           # models, formatters, packet/DNS/TLS code
 │       ├── data/           # Room + DataStore
 │       ├── export/         # JSON/CSV/PCAP + sharing

@@ -65,7 +65,8 @@ class TerminalEngine(
         "  traffic              upload/download totals and top destinations",
         "  statistics           session totals and averages",
         "  sessions             capture session history",
-        "  export [json|csv|pcap]  export the selected session",
+        "  export [json|csv|pcap|analysis|connections|dns|timeline]",
+        "                       export the selected session",
         "  clear                clear the terminal output",
         "",
         "This console only reads data captured by this app."
@@ -259,7 +260,13 @@ class TerminalEngine(
             null, "json" -> ExportFormat.JSON
             "csv" -> ExportFormat.CSV
             "pcap" -> ExportFormat.PCAP
-            else -> return listOf("usage: export [json|csv|pcap]")
+            "analysis", "summary" -> ExportFormat.SUMMARY_JSON
+            "connections" -> ExportFormat.CONNECTIONS_CSV
+            "dns" -> ExportFormat.DNS_CSV
+            "timeline" -> ExportFormat.TIMELINE_JSON
+            else -> return listOf(
+                "usage: export [json|csv|pcap|analysis|connections|dns|timeline]"
+            )
         }
         val result = exportManager.exportSession(session.id, format)
         return listOf(

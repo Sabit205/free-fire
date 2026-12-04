@@ -16,7 +16,13 @@ data class SessionEntity(
     val byteCount: Long = 0L,
     val eventCount: Long = 0L,
     val uploadBytes: Long = 0L,
-    val downloadBytes: Long = 0L
+    val downloadBytes: Long = 0L,
+    /**
+     * True when the session was created by importing a JSON export rather than
+     * by a live capture. Imported sessions are read-only analysis inputs and
+     * are labelled as imported everywhere in the UI.
+     */
+    val imported: Boolean = false
 ) {
     val durationMs: Long
         get() = (endedAt ?: System.currentTimeMillis()) - startedAt

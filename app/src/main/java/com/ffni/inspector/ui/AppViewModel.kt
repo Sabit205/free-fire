@@ -1,11 +1,15 @@
 package com.ffni.inspector.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.ffni.inspector.AppContainer
+import com.ffni.inspector.analysis.ConnectionDetail
+import com.ffni.inspector.analysis.SessionAnalysis
+import com.ffni.inspector.analysis.ImportOutcome
 import com.ffni.inspector.core.Dir
 import com.ffni.inspector.core.GameApp
 import com.ffni.inspector.core.Kind
@@ -30,6 +34,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 data class TimelineWindow(
     val events: List<EventEntity> = emptyList(),
@@ -75,6 +80,12 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _selectedSessionId = MutableStateFlow<Long?>(null)
     val selectedSessionId: StateFlow<Long?> = _selectedSessionId.asStateFlow()
+
+    private val _selectedConnectionId = MutableStateFlow<String?>(null)
+    val selectedConnectionId: StateFlow<String?> = _selectedConnectionId.asStateFlow()
+
+    private val _importing = MutableStateFlow(false)
+    val importing: StateFlow<Boolean> = _importing.asStateFlow()
 
     private val _games = MutableStateFlow<List<GameApp>>(emptyList())
     val games: StateFlow<List<GameApp>> = _games.asStateFlow()
@@ -166,6 +177,83 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun selectSession(id: Long) {
         _selectedSessionId.value = id
+        _selectedConnectionId.value = null
+    }
+
+    fun selectConnection(id: String) {
+        _selectedConnectionId.value = id
+    }
+
+    // --- passive analysis -------------------------------------------------
+
+    suspend fun analyzeSession(sessionId: Long): SessionAnalysis? = withContext(Dispatchers.IO) {
+        val session = database.sessionDao().get(sessionId) ?: return@withContext null
+        val events = database.eventDao().analysisEvents(sessionId)
+        container.analyzer.analyze(session, events)
+    }
+
+    suspend fun connectionDetail(
+        sessionId: Long,
+        connectionId: String
+    ): ConnectionDetail? = withContext(Dispatchers.IO) {
+        val session = database.sessionDao().get(sessionId) ?: return@withContext null
+        val events = database.eventDao().analysisEvents(sessionId)
+        container.analyzer.connectionDetail(session, events, connectionId)
+    }
+
+    fun importSession(uri: Uri, fallbackName: String? = null) {
+        if (_importing.value) return
+        _importing.value = true
+        viewModelScope.launch {
+            runCatching {
+                val text = readImportText(uri)
+                when (val outcome = container.importer.parse(
+                    text = text,
+                    fallbackName = fallbackName?.takeIf { it.isNotBlank() } ?: "Imported session"
+                )) {
+                    is ImportOutcome.Failure -> error(outcome.message)
+                    is ImportOutcome.Success -> {
+                        val imported = outcome.imported
+                        val newId = database.withTransaction {
+                            val id = database.sessionDao().insert(imported.session)
+                            imported.events
+                                .map { it.copy(sessionId = id) }
+                                .chunked(500)
+                                .forEach { database.eventDao().insertAll(it) }
+                            id
+                        }
+                        _selectedSessionId.value = newId
+                        _selectedConnectionId.value = null
+                        val warning = imported.warnings.firstOrNull()?.let { " $it" }.orEmpty()
+                        _message.value = "Imported ${imported.events.size} events into session $newId." +
+                            warning
+                    }
+                }
+            }.onFailure { error ->
+                _message.value = "Import failed: ${error.message ?: "unknown error"}"
+            }
+            _importing.value = false
+        }
+    }
+
+    private suspend fun readImportText(uri: Uri): String = withContext(Dispatchers.IO) {
+        val stream = container.contentResolver.openInputStream(uri)
+            ?: error("The selected file could not be opened")
+        stream.use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > MAX_IMPORT_BYTES) {
+                    error("File is larger than ${MAX_IMPORT_BYTES / (1024 * 1024)} MiB")
+                }
+                output.write(buffer, 0, read)
+            }
+            output.toByteArray().toString(Charsets.UTF_8)
+        }
     }
 
     fun clearMessage() {
@@ -371,6 +459,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     companion object {
         private const val MAX_TERMINAL_LINES = 800
+        private const val MAX_IMPORT_BYTES = 32L * 1024L * 1024L
 
         private fun initialTerminalLines(): List<String> = listOf(
             "FFNI diagnostic console v1.0",

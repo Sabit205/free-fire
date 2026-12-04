@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import com.ffni.inspector.analysis.AnalysisEvent
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -49,6 +50,23 @@ interface EventDao {
 
     @Query("SELECT * FROM events WHERE sessionId = :sessionId ORDER BY timestamp ASC, id ASC")
     suspend fun allForSession(sessionId: Long): List<EventEntity>
+
+    /**
+     * Lightweight projection for analysis. Packet/header hex columns are
+     * intentionally excluded so large sessions do not load tens of megabytes
+     * of decoder text into memory.
+     */
+    @Query(
+        """
+        SELECT id, timestamp, kind, protocol, direction, localIp, localPort,
+               remoteIp, remotePort, sizeBytes, connectionId, hostname, state,
+               attribution, detail
+        FROM events
+        WHERE sessionId = :sessionId
+        ORDER BY timestamp ASC, id ASC
+        """
+    )
+    suspend fun analysisEvents(sessionId: Long): List<AnalysisEvent>
 
     @Query(
         """

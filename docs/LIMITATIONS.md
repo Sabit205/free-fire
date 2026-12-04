@@ -125,7 +125,44 @@ service still runs if permission is denied, but the system may show less informa
 - Debug APKs use the CI debug keystore. Release signing, Play Store policy and distribution are
   out of scope for this repository.
 
-## 10. What the app will not do
+## 10. Passive analysis and JSON import
+
+The analysis engine is retrospective. It reads the events already stored for a session and
+derives connection groups, DNS correlations, protocol percentages, traffic buckets, a timeline
+and threshold-based observations.
+
+Consequences:
+
+- It cannot recover data that was never captured. If *Record packet events* was disabled,
+  connection lifecycle, DNS and TLS metadata are still analysed, but packet counts, sizes,
+  bursts, idle gaps and volume comparisons are unavailable and marked `UNKNOWN`.
+- A connection group is keyed by the capture connection id. If a flow was split or ids were
+  missing from an imported file, rows may remain separate rather than being merged.
+- DNS correlation links a name to an address observed at that moment. It is evidence of a lookup,
+  not proof that a later connection to that address belongs to the same service (CDNs, shared
+  hosting and caches can reuse addresses).
+- Bursts, idle periods, repeated sizes, repeated attempts, DNS frequency and volume changes use
+  explicit thresholds documented in the UI evidence lines. They are observations, not diagnoses.
+- TLS SNI is used when visible; encrypted ClientHello/ECH can hide it. No TLS payload is decrypted.
+
+### JSON import
+
+`Sessions → IMPORT JSON` accepts files with the `ffni.session.export.v1` schema. The importer:
+
+- validates the schema identifier and requires a `session` object and an `events` array,
+- ignores unknown fields and tolerates missing optional event fields (protocol, direction,
+  attribution, state, package, detail, hex),
+- skips events with a missing/invalid timestamp or kind and reports the count,
+- caps the file size, event count and individual field lengths,
+- re-generates local event ids to avoid primary-key conflicts,
+- marks the session `imported = true`; imported sessions are visually labelled and never merged
+  into a live capture,
+- never replays packets, contacts a server or executes file content.
+
+An imported file is an untrusted snapshot. A valid schema does not prove the data came from a
+real capture.
+
+## 11. What the app will not do
 
 - It will not reveal encrypted payloads.
 - It will not extract tokens, passwords or game credentials.

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.ffni.inspector.analysis.Evidence
 import com.ffni.inspector.core.Attribution
 import com.ffni.inspector.core.Dir
 import com.ffni.inspector.core.Kind
@@ -77,6 +78,30 @@ fun attributionColor(attribution: String): Color = when (attribution) {
     Attribution.VERIFIED -> FFNIPrimary
     Attribution.INFERRED -> FFNIWarning
     else -> FFNIMuted
+}
+
+fun evidenceColor(evidence: Evidence): Color = when (evidence) {
+    Evidence.VERIFIED -> FFNIPrimary
+    Evidence.INFERRED -> FFNIWarning
+    Evidence.UNKNOWN -> FFNIMuted
+}
+
+@Composable
+fun EvidenceBadge(evidence: Evidence, modifier: Modifier = Modifier) {
+    val color = evidenceColor(evidence)
+    Surface(
+        modifier = modifier,
+        color = color.copy(alpha = 0.1f),
+        shape = RoundedCornerShape(3.dp),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.45f))
+    ) {
+        Text(
+            text = evidence.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+        )
+    }
 }
 
 fun kindLabel(kind: String): String = when (kind) {

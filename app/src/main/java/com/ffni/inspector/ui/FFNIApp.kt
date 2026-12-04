@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Home
@@ -70,10 +71,14 @@ import com.ffni.inspector.core.CaptureStatus
 import com.ffni.inspector.data.EventEntity
 import com.ffni.inspector.data.SessionEntity
 import com.ffni.inspector.ui.components.shareExport
+import com.ffni.inspector.ui.screens.AnalysisScreen
+import com.ffni.inspector.ui.screens.ConnectionDetailScreen
+import com.ffni.inspector.ui.screens.ConnectionsScreen
 import com.ffni.inspector.ui.screens.DashboardScreen
 import com.ffni.inspector.ui.screens.DecoderScreen
 import com.ffni.inspector.ui.screens.ExplorerScreen
 import com.ffni.inspector.ui.screens.PacketsScreen
+import com.ffni.inspector.ui.screens.ProtocolTimelineScreen
 import com.ffni.inspector.ui.screens.SessionsScreen
 import com.ffni.inspector.ui.screens.SettingsScreen
 import com.ffni.inspector.ui.screens.TerminalScreen
@@ -208,13 +213,59 @@ fun FFNIApp(
                     viewModel = viewModel,
                     onRequestVpnConsent = onRequestVpnConsent,
                     onToggleOverlay = onToggleOverlay,
-                    onOpenTimeline = { navController.navigate("timeline") { launchSingleTop = true } }
+                    onOpenTimeline = { navController.navigate("timeline") { launchSingleTop = true } },
+                    onOpenAnalysis = { navController.navigate("analysis") { launchSingleTop = true } }
                 )
             }
             composable("packets") { PacketsScreen(viewModel, onOpenDecoder = openEventDecoder) }
             composable("explorer") { ExplorerScreen(viewModel, onOpenDecoder = openEventDecoder) }
             composable("terminal") { TerminalScreen(viewModel) }
-            composable("sessions") { SessionsScreen(viewModel) }
+            composable("sessions") {
+                SessionsScreen(
+                    viewModel = viewModel,
+                    onOpenAnalysis = {
+                        navController.navigate("analysis") { launchSingleTop = true }
+                    }
+                )
+            }
+            composable("analysis") {
+                AnalysisScreen(
+                    viewModel = viewModel,
+                    onOpenConnections = {
+                        navController.navigate("analysis/connections") { launchSingleTop = true }
+                    },
+                    onOpenTimeline = {
+                        navController.navigate("analysis/timeline") { launchSingleTop = true }
+                    },
+                    onOpenConnectionDetail = {
+                        navController.navigate("analysis/connection") { launchSingleTop = true }
+                    }
+                )
+            }
+            composable("analysis/connections") {
+                ConnectionsScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onOpenConnection = {
+                        navController.navigate("analysis/connection") { launchSingleTop = true }
+                    }
+                )
+            }
+            composable("analysis/connection") {
+                ConnectionDetailScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable("analysis/timeline") {
+                ProtocolTimelineScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onOpenConnection = {
+                        navController.navigate("analysis/connection") { launchSingleTop = true }
+                    }
+                )
+            }
             composable("decoder") {
                 DecoderScreen(
                     viewModel = viewModel,
@@ -326,6 +377,9 @@ private fun FFNITopBar(
             }
         },
         actions = {
+            IconButton(onClick = { onNavigate("analysis") }) {
+                Icon(Icons.Default.Analytics, contentDescription = "Passive protocol analysis")
+            }
             IconButton(onClick = { onNavigate("decoder") }) {
                 Icon(Icons.Default.Code, contentDescription = "Packet decoder")
             }
