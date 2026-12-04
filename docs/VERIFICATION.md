@@ -25,7 +25,9 @@ $env:ANDROID_HOME = "<android-sdk>"
 .\gradlew.bat :app:assembleDebug --no-daemon
 ```
 
-Result: **BUILD SUCCESSFUL** for compilation, all 36 tests and the debug assembly.
+Result: **BUILD SUCCESSFUL** for compilation, all 36 tests and the debug assembly (v1.1.0
+baseline). The v1.2.0 work was verified in GitHub Actions only; this session's machine had no
+local Android SDK, so no second local assembly was attempted.
 
 Local APK metadata:
 
@@ -52,12 +54,35 @@ the authoritative build.
 | `SessionImporterTest` | 5 | 0 | 0 | 0 |
 | `SessionAnalyzerTest` | 5 | 0 | 0 | 0 |
 | `AnalysisExportWriterTest` | 3 | 0 | 0 | 0 |
-| **Total** | **36** | **0** | **0** | **0** |
+| `NetworkEventInferenceTest` | 7 | 0 | 0 | 0 |
+| `VisualEventDetectorTest` | 12 | 0 | 0 | 0 |
+| **Total** | **55** | **0** | **0** | **0** |
 
-The tests exercise the pure-Kotlin packet/DNS/TLS/decoder/PCAP code plus the new JSON parser,
+The tests exercise the pure-Kotlin packet/DNS/TLS/decoder/PCAP code plus the JSON parser,
 session importer, connection/DNS/TLS correlation, evidence levels, pattern detection, timeline
-generation and analysis report writers. Room migrations, Compose, the VPN service and the relay
-are covered by compilation only. That is why the on-device checklist below matters.
+generation and analysis report writers. The new suites cover conservative network keyword
+inference (source/status/confidence/cooldown and non-fabrication) and visual detection (match
+end/start, ambiguous mode cues, zone, login/authentication text, ammo delta, motion streaks and
+silence when no cue is present). Room migrations, Compose, the VPN service, the relay and
+MediaProjection/ML Kit are covered by compilation only. That is why the on-device checklist
+below matters.
+
+## v1.2.0 GitHub Actions result
+
+| Item | Value |
+| --- | --- |
+| Commit | `245a6b2b401bc41150fc93b0436f4d01933180a6` |
+| Workflow run | [`47304476727`](https://github.com/Sabit205/free-fire/actions/runs/47304476727) |
+| Result | **success** (55 unit tests, debug APK build, APK check, artifact upload) |
+| Artifact | `FreeFireNetworkInspector` |
+| APK file name | `FreeFireNetworkInspector-v1.2.0.apk` |
+| APK size | 100,982,591 bytes |
+| APK package / version | `com.ffni.inspector` / `1.2.0` (code 3) |
+| APK SHA-256 | `F74B9892971ECF8DCE8124FF05064905EC02C84AA14BE561E11A3489973C0754` |
+
+The artifact from that exact run was downloaded and inspected: the manifest contains package
+`com.ffni.inspector`, version name `1.2.0`, and the `ScreenObservationService` entry. The APK is
+larger than v1.1.0 because ML Kit text recognition is bundled for offline, fully on-device OCR.
 
 ## v1.1.0 GitHub Actions result
 
@@ -77,16 +102,22 @@ local debug hash because the runner signs with its own debug key.
 
 ## Not verified yet
 
-- **v1.1.0 APK packaging:** the local debug assembly completed and its package/version metadata
-  was verified, and the GitHub Actions run for commit `80fd539` succeeded with an uploaded APK.
-  Install the artifact, not the local build, for the authoritative package.
+- **v1.2.0 on-device screen observation:** MediaProjection consent, ML Kit OCR, ammo extraction,
+  frame-motion sampling and the foreground-service lifecycle are verified by compilation and
+  source review only. They require a physical device with the game running.
+- **v1.2.0 APK packaging:** the GitHub Actions run for commit `245a6b2` succeeded, and the exact
+  artifact was downloaded and inspected (package/version/service entry). Install the artifact,
+  not a local build, for the authoritative package.
 - **Analysis on a real capture:** the analyser/import/export logic is unit-tested, but a full
   on-device capture has not been attached in this environment. The UI loads analysis
-  asynchronously and the Room 2→3 migration is compile-checked only.
+  asynchronously and the Room 3→4 migration is compile-checked only.
+- **Network event inference on real traffic:** keyword correlation is unit-tested, but real
+  Free Fire hostnames may not contain the expected keywords. When they do not, no event is
+  emitted; that is intentional.
 - **On-device VPN relay:** no Android device/emulator was attached. A successful handshake with
   a real game session still has to be observed on a phone.
-- **OEM/Android-version behaviour:** foreground-service, notification and battery behaviour
-  vary by vendor.
+- **OEM/Android-version behaviour:** foreground-service, notification, battery and
+  media-projection behaviour vary by vendor.
 
 ## On-device acceptance checklist
 
@@ -114,9 +145,22 @@ local debug hash because the runner signs with its own debug key.
     open in a text editor and contain the same values shown on screen.
 15. Export a live session as JSON, import it with **Sessions → IMPORT JSON**, and confirm the new
     session is marked `IMPORTED`, keeps its timestamps and produces the same connection counts.
-16. Restart the app and confirm the session history and exports persist (Room 2→3 migration).
+16. Restart the app and confirm the session history and exports persist (Room migration to v4).
 17. If the game cannot connect, stop capture and inspect `adb logcat` / the session report;
     the userspace TCP relay is the most likely source of a compatibility bug.
+18. With capture running, log in / open the lobby and confirm the **Network Analysis** section
+    shows any detected `LOGIN` / `AUTHENTICATION` records as `INFERRED`, with hostname/SNI
+    evidence and no claim of decryption. Confirm no match/fire/movement/zone event is invented
+    from network metadata.
+19. Enable **Screen Observation**, approve the system screen-capture dialog, and confirm the
+    foreground notification and `GAMEPLAY OBSERVATION (ON)` state. Start a match and check that
+    visible HUD cues produce visual records with timestamps and confidence, kept separate from
+    network records. Disable it and confirm detection stops immediately.
+20. Open the live popup over the game and confirm it shows VPN status, packet count, PPS,
+    session, and separate network/visual event lines with times and confidence.
+21. Export a session as JSON and confirm `intelligence_events` contains the observed records with
+    `category`, `source`, `confidence`, `status` and `evidence`. Confirm CSV/PCAP remain network
+    metadata exports.
 
 ## GitHub Actions
 
